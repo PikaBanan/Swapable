@@ -2,15 +2,20 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-/// Решение по одной карте. `Keep` оставляет файл на месте (в режиме «Отбор» —
+use crate::settings::WorkMode;
+
+/// Решение по одной карте. `Keep` оставляет файл на месте (в «Отборе» —
 /// копирует в «Лучшее»), `Favorite` — то же самое, но с пометкой «избранное»,
-/// `Delete` помечает файл на удаление (только в черновике, до «Применить»).
+/// `Skip` пропускает карту (в «Отборе» файл не попадёт в «Лучшее», оригинал
+/// останется на месте), `Delete` помечает файл на удаление в «Расхламлении»
+/// (только в черновике, до «Применить»).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Action {
     Keep,
     Favorite,
     Delete,
+    Skip,
 }
 
 impl Action {
@@ -19,6 +24,7 @@ impl Action {
             Action::Keep => "keep",
             Action::Favorite => "favorite",
             Action::Delete => "delete",
+            Action::Skip => "skip",
         }
     }
 
@@ -27,6 +33,7 @@ impl Action {
             "keep" => Some(Action::Keep),
             "favorite" => Some(Action::Favorite),
             "delete" => Some(Action::Delete),
+            "skip" => Some(Action::Skip),
             _ => None,
         }
     }
@@ -37,6 +44,7 @@ impl Action {
             Action::Keep => "Сохранить",
             Action::Favorite => "В избранное",
             Action::Delete => "Удалить",
+            Action::Skip => "Пропустить",
         }
     }
 
@@ -46,12 +54,13 @@ impl Action {
             Action::Keep => "сохранено",
             Action::Favorite => "в избранном",
             Action::Delete => "помечено",
+            Action::Skip => "пропущено",
         }
     }
 }
 
-/// Направление свайпа: вправо — сохранить, влево — удалить,
-/// вверх — в избранное, вниз — отложить на потом.
+/// Направление свайпа: вправо — сохранить, влево — удалить (в «Отборе» —
+/// пропустить), вверх — в избранное, вниз — отложить на потом.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Direction {
@@ -81,21 +90,23 @@ impl Direction {
         }
     }
 
-    /// Решение, которое записывает свайп. У «позже» решения нет — карта
-    /// просто возвращается в конец колоды.
-    pub const fn action(self) -> Option<Action> {
-        match self {
-            Direction::Left => Some(Action::Delete),
-            Direction::Right => Some(Action::Keep),
-            Direction::Up => Some(Action::Favorite),
-            Direction::Down => None,
+    /// Решение, которое записывает свайп в данном режиме. В «Отборе» влево —
+    /// это «пропустить», а не удалить: оригиналы там не трогаются. У «позже»
+    /// решения нет — карта просто возвращается в конец колоды.
+    pub const fn action_for(self, mode: WorkMode) -> Option<Action> {
+        match (self, mode) {
+            (Direction::Left, WorkMode::Curate) => Some(Action::Delete),
+            (Direction::Left, WorkMode::Select) => Some(Action::Skip),
+            (Direction::Right, _) => Some(Action::Keep),
+            (Direction::Up, _) => Some(Action::Favorite),
+            (Direction::Down, _) => None,
         }
     }
 
     /// Направление, которым карта с таким решением улетает с экрана (для отмены).
     pub const fn of_action(action: Action) -> Direction {
         match action {
-            Action::Delete => Direction::Left,
+            Action::Delete | Action::Skip => Direction::Left,
             Action::Keep => Direction::Right,
             Action::Favorite => Direction::Up,
         }
@@ -198,6 +209,22 @@ mod tests {
             let (y, m, d) = civil_from_days(days);
             assert_eq!(days_from_civil(y, m, d), days);
         }
+    }
+
+    #[test]
+    fn actions_roundtrip_and_swipes_depend_on_mode() {
+        for action in [Action::Keep, Action::Favorite, Action::Delete, Action::Skip] {
+            assert_eq!(Action::parse(action.as_str()), Some(action));
+            assert!(matches!(action, Action::Skip) == (action.label() == "Пропустить"));
+        }
+        // В «Расхламлении» влево — удалить, в «Отборе» — пропустить.
+        assert_eq!(Direction::Left.action_for(WorkMode::Curate), Some(Action::Delete));
+        assert_eq!(Direction::Left.action_for(WorkMode::Select), Some(Action::Skip));
+        assert_eq!(Direction::Right.action_for(WorkMode::Select), Some(Action::Keep));
+        assert_eq!(Direction::Up.action_for(WorkMode::Select), Some(Action::Favorite));
+        assert_eq!(Direction::Down.action_for(WorkMode::Select), None);
+        assert_eq!(Direction::of_action(Action::Skip), Direction::Left);
+        assert_eq!(Action::Skip.counter(), "пропущено");
     }
 
     #[test]

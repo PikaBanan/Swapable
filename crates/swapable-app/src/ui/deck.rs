@@ -54,20 +54,32 @@ pub fn DeckScreen() -> Element {
         .map(|s| s.next_where(3, |id| pack_ids.contains(&id) && !leaving_ids.contains(&id)))
         .unwrap_or_default();
 
-    let (favorites, kept, deleted, remaining, total, history) = session
+    let select = work_mode == WorkMode::Select;
+    let (favorites, kept, marked, remaining, total, history) = session
         .as_ref()
         .map(|s| {
             let favorites = s.count(Action::Favorite);
+            // В «Отборе» влево — «пропустить»; старые пометки `Delete` из черновика
+            // прежних версий тоже считаем пропуском, но никогда не удаляем.
+            let marked = if select {
+                s.count(Action::Skip) + s.count(Action::Delete)
+            } else {
+                s.count(Action::Delete)
+            };
             (
                 favorites,
                 s.count(Action::Keep) + favorites,
-                s.count(Action::Delete),
+                marked,
                 s.remaining(),
                 s.total(),
                 s.history_len(),
             )
         })
         .unwrap_or_default();
+    let mark_counter = if select { Action::Skip.counter() } else { Action::Delete.counter() };
+    let mark_label = if select { Action::Skip.label() } else { Action::Delete.label() };
+    // В «Отборе» пропуск — не удаление, поэтому красную долю прогресса не показываем.
+    let delete_share = pct(if select { 0 } else { marked }, total);
     let folder_name = folder
         .as_ref()
         .and_then(|f| f.root.file_name())
@@ -118,7 +130,7 @@ pub fn DeckScreen() -> Element {
             div { class: "progress",
                 div { class: "progress__bar",
                     div { class: "progress__keep", style: "width: {pct(kept, total)}%" }
-                    div { class: "progress__delete", style: "width: {pct(deleted, total)}%" }
+                    div { class: "progress__delete", style: "width: {delete_share}%" }
                 }
                 div { class: "progress__text",
                     b { "{kept}" } " {keep_counter}"
@@ -127,7 +139,7 @@ pub fn DeckScreen() -> Element {
                         b { "{favorites}" } " в избранном"
                     }
                     " · "
-                    b { "{deleted}" } " помечено · "
+                    b { "{marked}" } " {mark_counter} · "
                     b { "{remaining}" } " осталось"
                 }
             }
@@ -158,6 +170,7 @@ pub fn DeckScreen() -> Element {
                         returning: entry.returning,
                         settling: entry.settling,
                         keep_label,
+                        mark_label,
                     }
                 }
             }
@@ -174,8 +187,8 @@ pub fn DeckScreen() -> Element {
             }
             button {
                 class: "btn btn--icon btn--delete",
-                title: "Удалить (←)",
-                "aria-label": "Удалить",
+                title: "{mark_label} (←)",
+                "aria-label": "{mark_label}",
                 onclick: move |_| logic::fling(Direction::Left),
                 span { class: "icon icon--delete" }
             }
@@ -202,8 +215,8 @@ pub fn DeckScreen() -> Element {
             }
         }
         div { class: "hint",
-            if work_mode == WorkMode::Select {
-                "→ — копия в «Лучшее» · ← — удалить · ↑ — в избранное · ↓ — позже · "
+            if select {
+                "→ — копия в «Лучшее» · ← — пропустить · ↑ — в избранное · ↓ — позже · "
             } else {
                 "→ — оставить · ← — удалить · ↑ — в избранное · ↓ — позже · "
             }
@@ -230,6 +243,8 @@ struct CardProps {
     settling: bool,
     /// Надпись на правом штампе: «Сохранить» или «В «Лучшее»».
     keep_label: &'static str,
+    /// Надпись на левом штампе: «Удалить» или «Пропустить».
+    mark_label: &'static str,
 }
 
 #[component]
@@ -283,7 +298,7 @@ fn Card(props: CardProps) -> Element {
             }
 
             div { class: "stamp stamp--keep", "{props.keep_label}" }
-            div { class: "stamp stamp--delete", "Удалить" }
+            div { class: "stamp stamp--delete", "{props.mark_label}" }
             div { class: "stamp stamp--favorite", "В избранное" }
             div { class: "stamp stamp--later", "Позже" }
 

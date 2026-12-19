@@ -7,7 +7,7 @@ use std::sync::Arc;
 use dioxus::prelude::*;
 
 use crate::state::{ApplyState, GestureEvent, Leaving, OpenFolder, Returning, ScanState, Screen, State, Ui, PACK_SIZE};
-use swapable_core::{Action, ApplyEvent, Direction, ScanEvent, ScanResult, Session, Settings, WorkMode};
+use swapable_core::{ApplyEvent, Direction, ScanEvent, ScanResult, Session, Settings, WorkMode};
 
 /// Открывает системный диалог выбора папки в отдельном потоке.
 pub fn pick_folder(ui: Ui) {
@@ -154,10 +154,13 @@ pub fn request_thumbs(mut state: State) {
 pub fn on_gesture(mut state: State, event: GestureEvent) {
     match event {
         GestureEvent::Swipe { dir, id } => match Direction::parse(&dir) {
-            Some(dir) => match dir.action() {
-                Some(action) => swipe(state, action, id, dir),
-                None => later(state, id),
-            },
+            Some(dir) => {
+                let mode = state.settings.read().mode;
+                match dir.action_for(mode) {
+                    Some(action) => swipe(state, action, id, dir),
+                    None => later(state, id),
+                }
+            }
             None => log::warn!("неизвестное направление свайпа: {dir}"),
         },
         GestureEvent::Gone { id } => {
@@ -186,7 +189,7 @@ pub fn on_gesture(mut state: State, event: GestureEvent) {
     }
 }
 
-fn swipe(mut state: State, action: Action, id: i64, dir: Direction) {
+fn swipe(mut state: State, action: swapable_core::Action, id: i64, dir: Direction) {
     let Some(folder) = state.folder.read().clone() else { return };
     {
         let Ok(mut session) = state.session.try_write() else { return };
@@ -293,21 +296,23 @@ pub fn start_apply(mut state: State, apply_tx: UnboundedSender<ApplyEvent>) {
     let (Some(folder), Some(session)) = (state.folder.read().clone(), state.session.read().clone()) else {
         return;
     };
-    let delete = session.items_with(Action::Delete);
-    // В режиме «Отбор» сохранённые карты (в том числе избранные) копируются в «Лучшее».
-    let copy = if state.settings.read().mode == WorkMode::Select {
-        let mut items = session.items_with(Action::Keep);
-        items.extend(session.items_with(Action::Favorite));
-        items
-    } else {
-        Vec::new()
-    };
+    let mode = state.settings.read().mode;
+    // План зависит от режима: «Отбор» только копирует выбранное в «Лучшее»
+    // и никогда ничего не удаляет, «Расхламление» только отправляет помеченное в корзину.
+    let (delete, copy) = swapable_core::apply::plan(mode, &session);
     let total = delete.len() + copy.len();
     if total == 0 {
         finish_without_delete(state);
         return;
     }
-    log::info!("применение: скопировать {}, удалить {}", copy.len(), delete.len());
+    match mode {
+        WorkMode::Select => log::info!(
+            "отбор: скопировать {} в «Лучшее» ({}), оригиналы остаются на месте",
+            copy.len(),
+            swapable_core::format_size(copy.iter().map(|i| i.size).sum())
+        ),
+        WorkMode::Curate => log::info!("расхламление: удалить {} в корзину", delete.len()),
+    }
     state.apply.set(ApplyState::Running { done: 0, total });
     state.engine.apply(folder.id, folder.root, delete, copy, Arc::new(move |event| {
         let _ = apply_tx.unbounded_send(event);
@@ -329,7 +334,7 @@ pub fn on_apply_event(mut state: State, event: ApplyEvent) {
         ApplyEvent::Progress { done, total } => state.apply.set(ApplyState::Running { done, total }),
         ApplyEvent::Done(report) => state.apply.set(ApplyState::Done(report)),
         ApplyEvent::Failed(message) => {
-            log::error!("удаление не удалось: {message}");
+            log::error!("применение не удалось: {message}");
             state.apply.set(ApplyState::Failed(message));
         }
     }

@@ -1,5 +1,6 @@
-//! Применение черновика: копирование отобранного в «Лучшее» и удаление
-//! помеченных файлов в корзину. Каждая операция пишется в журнал JSONL.
+//! Применение черновика: в «Отборе» — копирование выбранного в «Лучшее»
+//! без изменения оригиналов, в «Расхламлении» — удаление помеченных файлов
+//! в корзину. Каждая операция пишется в журнал JSONL.
 
 use std::fs::OpenOptions;
 use std::io::Write;
@@ -8,7 +9,24 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
 
-use crate::model::MediaItem;
+use crate::model::{Action, MediaItem};
+use crate::session::Session;
+use crate::settings::WorkMode;
+
+/// Что режим сделает по кнопке «Применить»: `(в корзину, скопировать в «Лучшее»)`.
+/// В «Отборе» в корзину не отправляется ничего: оригиналы остаются нетронутыми,
+/// а пропущенные карты (включая старые пометки `Delete` из черновика прежних
+/// версий) просто игнорируются.
+pub fn plan(mode: WorkMode, session: &Session) -> (Vec<MediaItem>, Vec<MediaItem>) {
+    match mode {
+        WorkMode::Curate => (session.items_with(Action::Delete), Vec::new()),
+        WorkMode::Select => {
+            let mut copy = session.items_with(Action::Keep);
+            copy.extend(session.items_with(Action::Favorite));
+            (Vec::new(), copy)
+        }
+    }
+}
 
 /// Папка для отобранных фото: рядом с исходной — `<имя> — Лучшее`.
 pub fn best_dir_for(root: &Path) -> PathBuf {
@@ -297,5 +315,59 @@ mod tests {
         let report = apply(&root, &[], &[ghost], &dir.path().join("logs"), &|_, _| {});
         assert_eq!(report.failed.len(), 1);
         assert!(report.total() == 1);
+    }
+
+    fn item_with_id(root: &Path, id: i64, rel: &str) -> MediaItem {
+        MediaItem { id, name: rel.into(), ..item(root, rel) }
+    }
+
+    #[test]
+    fn select_mode_only_copies_and_never_deletes_originals() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("Фото");
+        std::fs::create_dir_all(&root).unwrap();
+        let names = ["keep.jpg", "fav.jpg", "skip.jpg", "old.jpg"];
+        for name in names {
+            std::fs::write(root.join(name), name.as_bytes()).unwrap();
+        }
+        let items: Vec<MediaItem> = names
+            .iter()
+            .enumerate()
+            .map(|(i, name)| item_with_id(&root, i as i64 + 1, name))
+            .collect();
+        let mut session = Session::new(items, Vec::new());
+        assert!(session.decide(1, Action::Keep));
+        assert!(session.decide(2, Action::Favorite));
+        assert!(session.decide(3, Action::Skip));
+        // Старая пометка на удаление из черновика прежней версии «Отбора».
+        assert!(session.decide(4, Action::Delete));
+
+        let (delete, copy) = plan(WorkMode::Select, &session);
+        assert!(delete.is_empty(), "в «Отборе» в корзину не уходит ничего");
+        assert_eq!(copy.iter().map(|i| i.id).collect::<Vec<_>>(), vec![1, 2]);
+
+        let logs = dir.path().join("logs");
+        let report = apply(&root, &delete, &copy, &logs, &|_, _| {});
+        assert!(report.deleted.is_empty());
+        assert!(report.deleted_bytes == 0);
+        assert_eq!(report.copied.len(), 2);
+        assert!(report.failed.is_empty());
+        let best = dir.path().join("Фото — Лучшее");
+        assert_eq!(std::fs::read(best.join("keep.jpg")).unwrap(), b"keep.jpg");
+        assert_eq!(std::fs::read(best.join("fav.jpg")).unwrap(), b"fav.jpg");
+        assert!(!best.join("skip.jpg").exists());
+        assert!(!best.join("old.jpg").exists());
+        // Все оригиналы на месте и байт в байт не изменились.
+        for name in names {
+            assert_eq!(std::fs::read(root.join(name)).unwrap(), name.as_bytes());
+        }
+        let log = std::fs::read_to_string(report.log_path.unwrap()).unwrap();
+        assert_eq!(log.lines().count(), 2);
+        assert!(!log.contains("\"op\":\"trash\""));
+
+        // В «Расхламлении» тот же черновик удаляет только `Delete`, не трогая `Skip`.
+        let (delete, copy) = plan(WorkMode::Curate, &session);
+        assert_eq!(delete.iter().map(|i| i.id).collect::<Vec<_>>(), vec![4]);
+        assert!(copy.is_empty());
     }
 }

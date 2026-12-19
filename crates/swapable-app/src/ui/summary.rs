@@ -18,8 +18,16 @@ pub fn SummaryScreen() -> Element {
     let select = mode == WorkMode::Select;
     let favorites = session.count(Action::Favorite);
     let kept = session.count(Action::Keep) + favorites;
-    let marked = session.items_with(Action::Delete);
-    let marked_bytes: u64 = marked.iter().map(|item| item.size).sum();
+    // В «Отборе» слева — «пропустить»; старые пометки `Delete` из черновика
+    // прежних версий тоже считаются пропуском и не приводят к удалению.
+    let muted = if select {
+        let mut items = session.items_with(Action::Skip);
+        items.extend(session.items_with(Action::Delete));
+        items
+    } else {
+        session.items_with(Action::Delete)
+    };
+    let muted_bytes: u64 = muted.iter().map(|item| item.size).sum();
     let kept_bytes: u64 = session.size_of(Action::Keep) + session.size_of(Action::Favorite);
     let best_dir = folder.as_ref().map(|f| best_dir_for(&f.root));
     let history = session.history_len();
@@ -28,40 +36,47 @@ pub fn SummaryScreen() -> Element {
 
     // (заголовок кнопки применения, есть ли что применять)
     let (apply_label, has_work) = if select {
-        match (kept, marked.len()) {
-            (0, 0) => ("Завершить".to_string(), false),
-            (k, 0) => (format!("Скопировать {k} в «Лучшее»"), true),
-            (0, d) => (format!("Удалить {d} в корзину"), true),
-            (k, d) => (format!("Применить: в «Лучшее» — {k}, удалить — {d}"), true),
+        if kept == 0 {
+            ("Завершить".to_string(), false)
+        } else {
+            (format!("Скопировать {kept} в «Лучшее»"), true)
         }
-    } else if marked.is_empty() {
+    } else if muted.is_empty() {
         ("Завершить".to_string(), false)
     } else {
-        (format!("Удалить {} в корзину", marked.len()), true)
+        (format!("Удалить {} в корзину", muted.len()), true)
+    };
+    let subtitle = if select {
+        "В «Лучшее» попадут только выбранные кадры. Оригиналы останутся нетронутыми."
+    } else {
+        "Файлы пока на месте: изменения применятся только после нажатия кнопки."
     };
 
     rsx! {
         div { class: "summary",
             div { class: "summary__card",
                 h2 { class: "summary__title", "Колода разобрана" }
-                p { class: "summary__sub", "Файлы пока на месте: изменения применятся только после нажатия кнопки." }
+                p { class: "summary__sub", "{subtitle}" }
 
                 div { class: "summary__stats",
                     Stat { tone: "stat--keep", value: "{kept}", label: mode.keep_counter() }
                     if favorites > 0 {
                         Stat { tone: "stat--favorite", value: "{favorites}", label: "в избранном" }
                     }
-                    Stat { tone: "stat--delete", value: "{marked.len()}", label: "помечено" }
-                    Stat { tone: "", value: "{format_size(marked_bytes)}", label: "освободится" }
+                    if select {
+                        Stat { tone: "", value: "{muted.len()}", label: "пропущено" }
+                        Stat { tone: "", value: "{format_size(kept_bytes)}", label: "будет скопировано" }
+                    } else {
+                        Stat { tone: "stat--delete", value: "{muted.len()}", label: "помечено" }
+                        Stat { tone: "", value: "{format_size(muted_bytes)}", label: "освободится" }
+                    }
                 }
 
                 if let (true, Some(dir)) = (select && kept > 0, &best_dir) {
                     div { class: "summary__target",
                         div { class: "summary__target-title", "Куда попадут копии ({format_size(kept_bytes)})" }
                         div { class: "summary__target-path", "{dir.display()}" }
-                        if kept > 0 {
-                            div { class: "field__help", "Структура подпапок сохранится. Исходные файлы останутся на месте." }
-                        }
+                        div { class: "field__help", "Структура подпапок сохранится. Оригиналы останутся на месте без изменений." }
                     }
                 }
 
@@ -170,6 +185,9 @@ fn ReportModal(props: ReportProps) -> Element {
                             div { class: "summary__target-title", "Папка «Лучшее»" }
                             div { class: "summary__target-path", "{dir.display()}" }
                         }
+                    }
+                    if report.deleted.is_empty() {
+                        p { class: "field__help", "Оригиналы остались в исходной папке без изменений." }
                     }
                 }
                 if !report.deleted.is_empty() {

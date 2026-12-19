@@ -15,7 +15,7 @@ pub fn ModeSwitch() -> Element {
         div {
             class: "seg seg--mode",
             "data-seg": "mode",
-            title: "Расхламление: → оставить, ← удалить. Отбор: → копия в «Лучшее», ← удалить.",
+            title: "Расхламление: → оставить, ← удалить в корзину. Отбор: → копия в «Лучшее», ← пропустить; оригиналы остаются нетронутыми.",
             button {
                 class: if mode == WorkMode::Curate { "is-active" } else { "" },
                 "aria-pressed": if mode == WorkMode::Curate { "true" } else { "false" },
