@@ -1,0 +1,21 @@
+[package]
+name = "swapable-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Swapable — тиндер для фотографий: десктоп-приложение"
+
+[[bin]]
+name = "swapable"
+path = "src/main.rs"
+
+[dependencies]
+swapable-core = { path = "../swapable-core" }
+dioxus = { version = "0.7", features = ["desktop"] }
+rfd = "0.18"
+futures-util = { version = "0.3", default-features = false }
+tokio = { version = "1", features = ["time"] }
+toml = "0.8"
+serde_json = "1"
+log = "0.4"
+serde = { version = "1", features = ["derive"] }

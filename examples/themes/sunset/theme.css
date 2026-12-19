@@ -1,0 +1,80 @@
+/* Тема «Закат» — пример пользовательской темы.
+   Токены задаются на элементе с data-theme, а правила оформления завёрнуты в @scope
+   с границей `.theme-preview[data-theme]`: так стили темы не протекают в живые
+   превью других тем в галерее настроек. Иконки не переопределяем — остаётся
+   базовая монохромная маска, окрашенная в currentColor. */
+
+[data-theme="sunset"] {
+  --bg: #1c1424;
+  --surface: #241a2e;
+  --surface-high: #32243e;
+  --surface-max: #463257;
+  --line: #463257;
+  --text: #f8ead9;
+  --text-dim: #c9b2b8;
+  --keep: #a9d68f;
+  --delete: #f2848f;
+  --favorite: #f8cf7c;
+  --warn: #f8a35f;
+  --art-bg: #120d18;
+  --outline: #6e4f78;
+  --outline-w: 2px;
+  --outline-soft: color-mix(in srgb, var(--outline) 55%, transparent);
+  --radius: 20px;
+  --radius-sm: 13px;
+  --shadow-card: 0 14px 32px rgba(8, 4, 14, .55);
+  --shadow-float: 0 26px 64px rgba(8, 4, 14, .6);
+  --font: "Nunito", "Segoe UI", system-ui, sans-serif;
+  background: linear-gradient(180deg, #2a1c38 0%, var(--bg) 48%);
+}
+
+@scope ([data-theme="sunset"]) to (.theme-preview[data-theme]) {
+  .btn {
+    border: var(--outline-w) solid var(--outline);
+    border-radius: 14px;
+    font-weight: 800;
+    box-shadow: 0 2px 0 var(--outline);
+  }
+  .btn--primary { border-color: var(--outline); }
+  .btn--icon { width: 54px; height: 54px; border-radius: 15px; }
+  .btn--ghost { background: var(--surface-high); color: var(--text); }
+
+  .seg button {
+    border: 2px solid var(--outline-soft);
+    background: var(--surface-high);
+    border-radius: 12px;
+    padding: 6px 12px;
+  }
+  .seg button.is-active {
+    border-color: var(--outline);
+    background: color-mix(in srgb, var(--accent) 28%, var(--surface-high));
+    color: var(--text);
+  }
+  .seg button.is-active::after { display: none; }
+
+  .card {
+    border: var(--outline-w) solid var(--outline);
+    box-shadow: var(--shadow-card);
+  }
+  .card__art { border: 2px solid var(--outline-soft); border-radius: 14px; }
+  .stamp { border: var(--outline-w) solid var(--outline); border-radius: 12px; background: var(--surface-high); }
+
+  .picker__card,
+  .summary__card,
+  .modal__card {
+    border: var(--outline-w) solid var(--outline);
+    border-radius: 26px;
+  }
+  .recent,
+  .stat { border: 2px solid var(--outline-soft); border-radius: 14px; }
+  .progress__bar {
+    height: 14px;
+    padding: 2px;
+    gap: 2px;
+    border: 2px solid var(--outline);
+    background: var(--surface-high);
+  }
+  .progress__keep,
+  .progress__delete { border-radius: 999px; }
+  .picker__logo { color: var(--accent); }
+}

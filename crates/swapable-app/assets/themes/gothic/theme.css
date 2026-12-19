@@ -1,0 +1,616 @@
+/* Тема «Готика»: ночной собор, свечи и самоцветы.
+   Два варианта одного стиля:
+     • gothic-pixel   — пиксельный ретро-хоррор: жёсткие края, ступенчатые анимации,
+                        пиксельные спрайты-иконки, рамка-9-slice, звёздное небо;
+     • gothic-painted — живописная готика: фон с собором и луной, орнаментальная
+                        золотая рамка, серифный шрифт, угольки и мыши/вороны.
+   Токены — на элементе с data-theme; оформление — в @scope с границей
+   .theme-preview[data-theme], чтобы стили не протекали в превью других тем. */
+
+/* ---------- Вариант «Пиксель-арт» ---------- */
+
+[data-theme="gothic-pixel"] {
+  --bg: #140d1e;
+  --surface: #1b1129;
+  --surface-high: #281a3c;
+  --surface-max: #3a2554;
+  --line: #4d3270;
+  --text: #efe6d8;
+  --text-dim: #a895bd;
+  --keep: #8fd18a;
+  --delete: #e05263;
+  --favorite: #f2c14e;
+  --warn: #e08a4e;
+  --art-bg: #0b0711;
+  --outline: #5a3a85;
+  --outline-w: 3px;
+  --shadow-card: 0 0 0 0 transparent, 8px 8px 0 rgba(5, 2, 10, .65);
+  --shadow-float: 10px 10px 0 rgba(5, 2, 10, .7);
+  --radius: 0px;
+  --radius-sm: 0px;
+  --font: "Consolas", "Cascadia Mono", "Courier New", monospace;
+  --motion-fast: 80ms;
+  --motion: 240ms;
+  --motion-slow: 400ms;
+  background-color: var(--bg);
+  background-image:
+    url("sprites/pixel/bg-stars.png"),
+    linear-gradient(180deg, #211338 0%, #140d1e 48%);
+  background-size: 192px 192px, 100% 100%;
+  background-repeat: repeat, no-repeat;
+
+  --icon-undo: url("icons/pixel/undo.png");
+  --icon-delete: url("icons/pixel/delete.png");
+  --icon-close: url("icons/pixel/delete.png");
+  --icon-later: url("icons/pixel/later.png");
+  --icon-favorite: url("icons/pixel/favorite.png");
+  --icon-keep: url("icons/pixel/keep.png");
+  --icon-settings: url("icons/pixel/settings.png");
+  --icon-star: url("icons/pixel/star.png");
+}
+
+/* ---------- Вариант «Живописная» ---------- */
+
+[data-theme="gothic-painted"] {
+  --bg: #120c18;
+  --surface: #1c1424;
+  --surface-high: #2a1d33;
+  --surface-max: #3c2947;
+  --line: #5a3c64;
+  --text: #f0e3cc;
+  --text-dim: #b9a6b4;
+  --keep: #9fd08a;
+  --delete: #d5475a;
+  --favorite: #e9b44c;
+  --warn: #e08a4e;
+  --art-bg: #0c0712;
+  --outline: #8a642c;
+  --outline-w: 2px;
+  --shadow-card: 0 18px 40px rgba(0, 0, 0, .62);
+  --shadow-float: 0 30px 70px rgba(0, 0, 0, .68);
+  --radius: 10px;
+  --radius-sm: 8px;
+  --font: Georgia, "Times New Roman", "PT Serif", serif;
+  --motion-fast: 160ms;
+  --motion: 380ms;
+  --motion-slow: 640ms;
+  --favorite-pack: 220ms;
+  --pack-lid: 420ms;
+  --pack-rise: 440ms;
+  --pack-burst: 300ms;
+  --motion-pack: 1220ms;
+  background-color: var(--bg);
+  background-image: url("textures/backdrop-painted.jpg");
+  background-size: cover;
+  background-position: center top;
+
+  --icon-undo: url("icons/painted/undo.svg");
+  --icon-delete: url("icons/painted/delete.svg");
+  --icon-close: url("icons/painted/delete.svg");
+  --icon-later: url("icons/painted/later.svg");
+  --icon-favorite: url("icons/painted/favorite.svg");
+  --icon-keep: url("icons/painted/keep.svg");
+  --icon-settings: url("icons/painted/settings.svg");
+  --icon-star: url("icons/painted/star.svg");
+}
+
+/* ---------- Общие токены стиля ---------- */
+
+[data-theme^="gothic"] {
+  --accent-soft: color-mix(in srgb, var(--accent) 26%, var(--surface-high));
+  --outline-soft: color-mix(in srgb, var(--outline) 62%, transparent);
+  --stamp-bg: var(--surface);
+}
+
+/* ---------- Общие keyframes (глобальны; применяются, пока активна «Готика») ---------- */
+
+/* Крышка коробки не откидывается на 3D-шарнире, а сдвигается вверх-влево, освобождая проём. */
+@keyframes sw-pack-lid {
+  0% { transform: translate(0, 0) rotate(0deg); z-index: 6; opacity: 1; }
+  25% { transform: translate(4px, 4px) rotate(1.5deg); z-index: 6; opacity: 1; }
+  26% { z-index: 3; }
+  100% { transform: translate(-30px, -80px) rotate(-16deg); z-index: 3; opacity: .9; }
+}
+/* Вместо мини-карт из бустера вылетают мыши (pixel) или вороны (painted). */
+@keyframes sw-burst-1 {
+  0% { transform: translate(0, 0) rotate(0deg) scale(.6); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(-98px, -152px) rotate(-24deg) scale(1.15); opacity: 0; }
+}
+@keyframes sw-burst-2 {
+  0% { transform: translate(0, 0) rotate(0deg) scale(.6); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(6px, -198px) rotate(6deg) scale(1.2); opacity: 0; }
+}
+@keyframes sw-burst-3 {
+  0% { transform: translate(0, 0) rotate(0deg) scale(.6); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(102px, -146px) rotate(24deg) scale(1.15); opacity: 0; }
+}
+/* Удаление в пиксель-арте: настоящая карта мгновенно гаснет, а её «осколки» —
+   пиксельные тайлы, нарезанные из клона самой карты (их создаёт theme.js), —
+   разлетаются и осыпаются ступенями. */
+@keyframes sw-leave-pixel {
+  0% { transform: translate(var(--drag-x, 0px), calc(var(--rest-y) + var(--drag-y, 0px))) rotate(var(--drag-rot, 0deg)) scale(var(--rest-s)); opacity: var(--rest-o); filter: brightness(1.55) saturate(1.3); }
+  18% { transform: translate(calc(var(--drag-x, 0px) + 2px), calc(var(--rest-y) + var(--drag-y, 0px) - 2px)) rotate(var(--drag-rot, 0deg)) scale(var(--rest-s)); opacity: 0; }
+  100% { transform: translate(calc(var(--drag-x, 0px) + 2px), calc(var(--rest-y) + var(--drag-y, 0px) - 2px)) scale(var(--rest-s)); opacity: 0; }
+}
+/* Удаление в живописной готике — собственный эффект: карта не рассыпается на кусочки
+   (это только для пиксель-арта), а сереет, тонет в тени и растворяется в тумане;
+   theme.js поднимает с неё угольки и хлопья пепла (sw-leave-mist). */
+@keyframes sw-leave-mist {
+  0% { transform: translate(var(--drag-x, 0px), calc(var(--rest-y) + var(--drag-y, 0px))) rotate(var(--drag-rot, 0deg)) scale(var(--rest-s)); opacity: var(--rest-o); filter: grayscale(0) brightness(1.06) blur(0); }
+  35% { transform: translate(calc(var(--drag-x, 0px) - 14vw), calc(var(--rest-y) + var(--drag-y, 0px) - 8px)) rotate(calc(var(--drag-rot, 0deg) - 6deg)) scale(.98); opacity: .92; filter: grayscale(.45) brightness(.8) blur(.6px); }
+  100% { transform: translate(calc(var(--drag-x, 0px) - 52vw), calc(var(--rest-y) + var(--drag-y, 0px) + 10px)) rotate(calc(var(--drag-rot, 0deg) - 18deg)) scale(.88); opacity: 0; filter: grayscale(1) brightness(.4) blur(4px); }
+}
+
+/* ---------- Оформление ---------- */
+
+@scope ([data-theme^="gothic"]) to (.theme-preview[data-theme]) {
+  /* Иконки — картинки-спрайты вместо масок. */
+  .icon {
+    background-color: transparent;
+    -webkit-mask: none;
+    mask: none;
+    background-image: var(--icon, none);
+    background-position: center;
+    background-size: contain;
+    background-repeat: no-repeat;
+  }
+  :scope[data-theme="gothic-pixel"] .icon { image-rendering: pixelated; }
+
+  .modal { background: rgba(7, 4, 12, .74); }
+
+  /* ---------- Кнопки ---------- */
+
+  .btn {
+    border: var(--outline-w) solid var(--outline);
+    background: var(--surface-high);
+    color: var(--text);
+    font-weight: 800;
+    letter-spacing: .02em;
+  }
+  .btn:hover { background: var(--surface-max); }
+  .btn--primary { background: var(--accent); color: var(--on-accent); }
+  .btn--ghost { background: var(--surface-high); color: var(--text); padding: 9px 15px; font-size: 13px; }
+  .btn--icon { width: 56px; height: 56px; padding: 0; }
+  .btn--icon .icon { width: 28px; height: 28px; }
+  .modal__close { width: 42px; height: 42px; box-shadow: none; }
+  .modal__close .icon { width: 18px; height: 18px; }
+
+  /* Пиксель-арт: жёсткие ступени, блочная тень, «вдавливание». */
+  :scope[data-theme="gothic-pixel"] .btn {
+    border-color: #0a0612;
+    border-radius: 0;
+    box-shadow: inset -3px -3px 0 rgba(0, 0, 0, .45), inset 3px 3px 0 rgba(255, 255, 255, .1), 3px 3px 0 #0a0612;
+    transition: transform 80ms steps(2), background 80ms, box-shadow 80ms;
+  }
+  :scope[data-theme="gothic-pixel"] .btn:hover { background: var(--surface-max); transform: translate(-1px, -1px); }
+  :scope[data-theme="gothic-pixel"] .btn:active { transform: translate(2px, 2px); box-shadow: inset -3px -3px 0 rgba(0, 0, 0, .45), inset 3px 3px 0 rgba(255, 255, 255, .1), 0 0 0 #0a0612; }
+  :scope[data-theme="gothic-pixel"] .btn:disabled { box-shadow: none; }
+  :scope[data-theme="gothic-pixel"] .btn--ghost { border-color: var(--outline); }
+
+  /* Живописная: тёмный лак с золотой окантовкой; главная кнопка — багряная с золотом. */
+  :scope[data-theme="gothic-painted"] .btn {
+    border-radius: 8px;
+    border-color: var(--outline);
+    background: linear-gradient(180deg, #3b2848 0%, #241730 100%);
+    color: var(--text);
+    box-shadow: inset 0 1px 0 rgba(255, 240, 200, .12), 0 3px 10px rgba(0, 0, 0, .45);
+    font-weight: 700;
+  }
+  :scope[data-theme="gothic-painted"] .btn:hover { background: linear-gradient(180deg, #4a335b 0%, #2d1d3c 100%); }
+  :scope[data-theme="gothic-painted"] .btn--primary {
+    background: linear-gradient(180deg, #c23a4e 0%, #7c1d30 100%);
+    color: #f8e9cc;
+    border-color: #e2b556;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .5);
+  }
+  :scope[data-theme="gothic-painted"] .btn--primary:hover { background: linear-gradient(180deg, #d2465b 0%, #8c2237 100%); }
+  :scope[data-theme="gothic-painted"] .btn--ghost { border-color: var(--outline); }
+
+  /* ---------- Переключатели ---------- */
+
+  .seg { gap: 6px; }
+  .seg button {
+    border: var(--outline-w) solid var(--outline-soft);
+    background: var(--surface-high);
+    color: var(--text-dim);
+    border-radius: 0;
+    padding: 6px 12px;
+    font-weight: 800;
+    box-shadow: none;
+  }
+  .seg button:hover { color: var(--text); background: var(--surface-max); }
+  .seg button.is-active { border-color: var(--outline); background: var(--accent-soft); color: var(--text); }
+  .seg button.is-active::after { display: none; }
+  .seg--mode button { padding: 5px 11px; font-size: 13px; }
+
+  :scope[data-theme="gothic-pixel"] .seg button { border-color: #0a0612; box-shadow: 2px 2px 0 #0a0612; }
+  :scope[data-theme="gothic-pixel"] .seg button:active { transform: translate(2px, 2px); box-shadow: none; }
+  :scope[data-theme="gothic-painted"] .seg button { border-radius: 6px; border-color: var(--outline-soft); padding: 6px 13px; }
+  :scope[data-theme="gothic-painted"] .seg button:hover { border-color: var(--outline); }
+  :scope[data-theme="gothic-painted"] .seg button.is-active {
+    border-color: #e2b556;
+    background: linear-gradient(180deg, rgba(194, 58, 78, .6), rgba(124, 29, 48, .6));
+    color: #f8e9cc;
+  }
+
+  /* ---------- Карта ---------- */
+
+  .card { border-radius: var(--radius); box-shadow: var(--shadow-card); }
+  .card__frame { padding: 16px 16px 14px; gap: 10px; }
+  .card__title { font-weight: 800; letter-spacing: .02em; }
+  .card__art { border-radius: 6px; border: 2px solid var(--outline-soft); }
+
+  /* Пиксель-арт: рамка-9-slice из спрайта и жёсткая тень. */
+  :scope[data-theme="gothic-pixel"] .card {
+    border: 16px solid transparent;
+    border-image: url("sprites/pixel/frame9.png") 16 fill / 16px / 0 stretch;
+    border-radius: 0;
+    background: var(--surface);
+    box-shadow: 8px 8px 0 rgba(5, 2, 10, .65);
+  }
+  :scope[data-theme="gothic-pixel"] .card__frame { padding: 2px 4px 2px; gap: 8px; }
+  :scope[data-theme="gothic-pixel"] .card__art { border-radius: 0; border: 2px solid var(--line); }
+  :scope[data-theme="gothic-pixel"] .card__title { text-transform: uppercase; letter-spacing: .05em; font-size: 13.5px; color: var(--favorite); }
+  :scope[data-theme="gothic-pixel"] .card__type { letter-spacing: .08em; font-size: 11px; }
+  :scope[data-theme="gothic-pixel"] .card__text { font-size: 12px; }
+
+  /* Живописная: орнаментальная золотая рамка (SVG 120×120, слайс 40), тёмный холст, серифы. */
+  :scope[data-theme="gothic-painted"] .card {
+    border: 30px solid transparent;
+    border-image: url("sprites/painted/frame9.svg") 40 fill / 30px / 0 stretch;
+    border-radius: 0;
+    background: linear-gradient(180deg, #271b31 0%, #170f20 100%);
+    box-shadow: var(--shadow-card);
+  }
+  :scope[data-theme="gothic-painted"] .card__frame { padding: 4px 6px 4px; gap: 9px; }
+  :scope[data-theme="gothic-painted"] .card__title { font-style: italic; font-size: 17px; letter-spacing: .02em; color: var(--favorite); }
+  :scope[data-theme="gothic-painted"] .card__art { border-radius: 4px; border: 1px solid var(--outline); box-shadow: inset 0 0 28px rgba(0, 0, 0, .65); }
+  :scope[data-theme="gothic-painted"] .card__type { font-size: 11.5px; letter-spacing: .12em; }
+  :scope[data-theme="gothic-painted"] .card__text { font-style: italic; font-size: 13.5px; }
+
+  .deck--photo .card::before { display: none; }
+  /* «Только фото»: кадр и подпись под ним занимают всю внутреннюю область рамки. */
+  :scope[data-theme^="gothic"] .deck--photo .card__frame { padding: 0; gap: 0; }
+  :scope[data-theme="gothic-pixel"] .deck--photo .card__art { border-radius: 0; }
+  :scope[data-theme="gothic-painted"] .deck--photo .card__art { border-radius: 4px 4px 0 0; }
+
+  /* ---------- Штампы и протектор ---------- */
+
+  .stamp {
+    border: var(--outline-w) solid var(--outline);
+    border-radius: 0;
+    background: var(--stamp-bg);
+    font-weight: 800;
+    letter-spacing: .05em;
+  }
+  :scope[data-theme="gothic-pixel"] .stamp { border-color: #0a0612; box-shadow: 3px 3px 0 #0a0612; }
+  :scope[data-theme="gothic-painted"] .stamp {
+    border-radius: 4px;
+    border-color: var(--outline);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .55);
+    font-style: italic;
+    text-transform: none;
+    letter-spacing: .03em;
+    font-size: 20px;
+  }
+
+  .card__sleeve {
+    border-radius: inherit;
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--favorite) 20%, transparent), transparent 40%, transparent 64%, color-mix(in srgb, var(--favorite) 16%, transparent)),
+      repeating-linear-gradient(45deg, rgba(255, 255, 255, .05) 0 6px, transparent 6px 12px);
+    box-shadow: inset 0 0 0 4px var(--favorite), inset 0 0 0 8px #0a0612;
+  }
+  .card__sleeve::after { display: none; }
+  :scope[data-theme="gothic-pixel"] .card__sleeve {
+    background: color-mix(in srgb, var(--favorite) 16%, transparent);
+    box-shadow: inset 0 0 0 4px var(--favorite), inset 0 0 0 8px #0a0612;
+  }
+  :scope[data-theme="gothic-painted"] .card__sleeve {
+    background: linear-gradient(180deg, rgba(165, 42, 58, .42), rgba(60, 16, 28, .5));
+    box-shadow: inset 0 0 0 3px #e2b556, inset 0 0 0 6px rgba(0, 0, 0, .55), inset 0 0 60px rgba(226, 181, 86, .28);
+  }
+
+  /* ---------- Ступенчатые анимации пиксель-арта ---------- */
+
+  :scope[data-theme="gothic-pixel"] .card--leaving[data-dir="right"],
+  :scope[data-theme="gothic-pixel"] .card--leaving[data-dir="down"] { animation-timing-function: steps(9, end); }
+  :scope[data-theme="gothic-pixel"] .card--leaving[data-dir="up"] { animation-timing-function: steps(8, end); }
+  /* Удаление у каждого варианта своё. Пиксель-арт: карта распадается на пиксельные
+     клетки (снимок карты рассыпает canvas в theme.js, а сама карта под ним гаснет).
+     Живописная: карта сереет и растворяется в тумане, с неё поднимаются пепел и угольки.
+     Имена начинаются с sw-leave — по animationend этих анимаций JS узнаёт, что карту
+     можно убирать из колоды. */
+  :scope[data-theme="gothic-pixel"] .card--leaving[data-dir="left"] { animation: sw-leave-pixel var(--motion) linear both; }
+  :scope[data-theme="gothic-painted"] .card--leaving[data-dir="left"] { animation: sw-leave-mist calc(var(--motion) + 180ms) cubic-bezier(.4, 0, .6, 1) both; }
+  :scope[data-theme="gothic-pixel"] .card--return { animation-timing-function: steps(7, end); }
+  :scope[data-theme="gothic-pixel"] .deck .card--settling { animation-timing-function: steps(6, end); }
+  :scope[data-theme="gothic-pixel"] .deck--fresh .card--top,
+  :scope[data-theme="gothic-pixel"] .deck--fresh .card--1,
+  :scope[data-theme="gothic-pixel"] .deck--fresh .card--2 { animation-timing-function: steps(6, end); }
+  :scope[data-theme="gothic-pixel"] .pack-scene.is-opening .pack-box { animation-timing-function: steps(3, end); }
+  :scope[data-theme="gothic-pixel"] .pack-scene.is-opening .pack-box__lid { animation-timing-function: steps(6, end); }
+  :scope[data-theme="gothic-pixel"] .pack-scene.is-opening .pack { animation-timing-function: steps(8, end), steps(5, end); }
+  :scope[data-theme="gothic-pixel"] .pack-scene.is-opening .pack__mini--1,
+  :scope[data-theme="gothic-pixel"] .pack-scene.is-opening .pack__mini--2,
+  :scope[data-theme="gothic-pixel"] .pack-scene.is-opening .pack__mini--3 { animation-timing-function: steps(10, end); }
+
+  /* ---------- Прогресс, панели, списки ---------- */
+
+  .progress__bar {
+    height: 14px;
+    padding: 2px;
+    gap: 2px;
+    border: var(--outline-w) solid var(--outline);
+    background: var(--surface-high);
+    border-radius: 0;
+  }
+  .progress__keep, .progress__delete { border-radius: 0; }
+  .progress__text { font-weight: 700; letter-spacing: .02em; }
+  :scope[data-theme="gothic-pixel"] .progress__bar { border-color: #0a0612; box-shadow: 2px 2px 0 #0a0612; }
+  :scope[data-theme="gothic-painted"] .progress__bar { border-radius: 999px; border-color: var(--outline); }
+  :scope[data-theme="gothic-painted"] .progress__keep,
+  :scope[data-theme="gothic-painted"] .progress__delete { border-radius: 999px; }
+
+  .picker__card, .summary__card, .modal__card {
+    border: var(--outline-w) solid var(--outline);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-float);
+  }
+  :scope[data-theme="gothic-pixel"] .picker__card,
+  :scope[data-theme="gothic-pixel"] .summary__card,
+  :scope[data-theme="gothic-pixel"] .modal__card {
+    border: 16px solid transparent;
+    border-image: url("sprites/pixel/frame9.png") 16 fill / 16px / 0 stretch;
+    border-radius: 0;
+    background: var(--surface);
+    box-shadow: 10px 10px 0 rgba(5, 2, 10, .7);
+  }
+  :scope[data-theme="gothic-painted"] .picker__card,
+  :scope[data-theme="gothic-painted"] .summary__card,
+  :scope[data-theme="gothic-painted"] .modal__card {
+    border: 40px solid transparent;
+    border-image: url("sprites/painted/frame9.svg") 40 fill / 40px / 0 stretch;
+    border-radius: 0;
+    background: linear-gradient(180deg, #251931 0%, #150e1e 100%);
+    box-shadow: var(--shadow-float);
+  }
+  :scope[data-theme="gothic-painted"] .picker__card { padding: 30px; background: linear-gradient(180deg, rgba(37, 25, 49, .92) 0%, rgba(21, 14, 30, .94) 100%); }
+  :scope[data-theme="gothic-painted"] .modal__card { padding: 24px 28px; }
+  :scope[data-theme="gothic-painted"] .summary__card { padding: 30px 32px; }
+
+  /* Текст поверх живописного фона (верхняя панель, подсказки, экран пачки):
+     тень и лёгкая подложка, чтобы читался и на светлых участках неба. */
+  :scope[data-theme="gothic-painted"] .topbar__name,
+  :scope[data-theme="gothic-painted"] .progress__text,
+  :scope[data-theme="gothic-painted"] .progress__text b,
+  :scope[data-theme="gothic-painted"] .hint {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .95), 0 0 14px rgba(0, 0, 0, .8);
+  }
+  :scope[data-theme="gothic-painted"] .progress__text,
+  :scope[data-theme="gothic-painted"] .hint { color: #e2d2cf; }
+  :scope[data-theme="gothic-painted"] .topbar__name { color: #f6ecdb; }
+  :scope[data-theme="gothic-painted"] .pack-screen__info {
+    padding: 18px 22px;
+    border-radius: 14px;
+    border: 1px solid rgba(138, 100, 44, .5);
+    background: radial-gradient(130% 130% at 25% 20%, rgba(18, 11, 24, .78), rgba(18, 11, 24, .46) 68%, rgba(18, 11, 24, .16));
+    text-shadow: 0 1px 2px rgba(0, 0, 0, .9);
+  }
+
+  .recent, .stat, .summary__target { border: var(--outline-w) solid var(--outline-soft); border-radius: var(--radius-sm); }
+  :scope[data-theme="gothic-pixel"] .recent,
+  :scope[data-theme="gothic-pixel"] .stat,
+  :scope[data-theme="gothic-pixel"] .summary__target { border-color: var(--line); border-radius: 0; box-shadow: 3px 3px 0 #0a0612; }
+  :scope[data-theme="gothic-painted"] .recent:hover { border-color: var(--outline); }
+
+  .picker__logo { color: var(--favorite); }
+  :scope[data-theme="gothic-pixel"] .picker__logo { text-transform: uppercase; letter-spacing: .1em; text-shadow: 4px 4px 0 #0a0612; font-weight: 900; }
+  :scope[data-theme="gothic-painted"] .picker__logo { font-style: italic; text-shadow: 0 3px 16px rgba(0, 0, 0, .75); }
+  .summary__title, .modal__title, .pack-screen__title { color: var(--text); }
+  :scope[data-theme="gothic-pixel"] .summary__title,
+  :scope[data-theme="gothic-pixel"] .modal__title,
+  :scope[data-theme="gothic-pixel"] .pack-screen__title { text-transform: uppercase; letter-spacing: .04em; }
+  :scope[data-theme="gothic-painted"] .summary__title,
+  :scope[data-theme="gothic-painted"] .modal__title,
+  :scope[data-theme="gothic-painted"] .pack-screen__title { font-style: italic; }
+  .stat__value { font-weight: 900; }
+
+  /* ---------- Поля и выбор темы ---------- */
+
+  .field__label { letter-spacing: .03em; }
+  :scope[data-theme="gothic-painted"] .field__label { font-style: italic; font-size: 15px; }
+
+  .select__trigger {
+    border-radius: var(--radius-sm);
+    border: var(--outline-w) solid var(--outline-soft);
+    background: var(--surface-high);
+    color: var(--text);
+    font-weight: 700;
+  }
+  :scope[data-theme="gothic-pixel"] .select__trigger { border-color: #0a0612; border-radius: 0; box-shadow: 3px 3px 0 #0a0612; }
+  .select__menu { border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); }
+  :scope[data-theme="gothic-pixel"] .select__menu { border-color: var(--outline); border-radius: 0; box-shadow: 6px 6px 0 rgba(5, 2, 10, .7); }
+  .select__option { border-radius: 0; }
+  :scope[data-theme="gothic-painted"] .select__option { border-radius: 5px; }
+  :scope[data-theme="gothic-pixel"] .select__option.is-active { background: var(--accent-soft); }
+  .select__group-name { letter-spacing: .1em; }
+  :scope[data-theme="gothic-painted"] .select__group-name { font-style: italic; letter-spacing: .04em; text-transform: none; font-size: 13px; }
+
+  .swatch { border-radius: 0; border: 2px solid var(--outline-soft); }
+  :scope[data-theme="gothic-painted"] .swatch { border-radius: 50%; }
+  .swatch.is-active { border-color: var(--text); box-shadow: none; }
+  :scope[data-theme="gothic-pixel"] .swatch.is-active { border-color: #0a0612; box-shadow: 0 0 0 2px var(--favorite); }
+
+  input[type="range"] { -webkit-appearance: none; appearance: none; height: 28px; background: transparent; cursor: pointer; }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 12px;
+    background: var(--surface-high);
+    border: var(--outline-w) solid var(--outline);
+    border-radius: 0;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 22px;
+    margin-top: -7px;
+    background: var(--favorite);
+    border: 2px solid #0a0612;
+    border-radius: 0;
+    box-shadow: 2px 2px 0 #0a0612;
+  }
+  :scope[data-theme="gothic-painted"] input[type="range"]::-webkit-slider-runnable-track { border-radius: 999px; height: 10px; }
+  :scope[data-theme="gothic-painted"] input[type="range"]::-webkit-slider-thumb {
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    margin-top: -8px;
+    border-color: #e2b556;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, .6);
+    background: radial-gradient(circle at 35% 30%, #f6d27a, #b9822e);
+  }
+
+  /* ---------- Пачка: коробка-склеп, мыши/вороны ---------- */
+
+  .pack-box__front {
+    border: var(--outline-w) solid var(--outline);
+    border-radius: 6px 6px 12px 12px;
+    background:
+      repeating-linear-gradient(135deg, rgba(255, 255, 255, .035) 0 6px, transparent 6px 12px),
+      linear-gradient(180deg, color-mix(in oklch, var(--accent) 22%, var(--surface-high)), var(--surface-high));
+    box-shadow: 0 3px 0 rgba(0, 0, 0, .35), var(--shadow-float);
+  }
+  :scope[data-theme="gothic-pixel"] .pack-box__front {
+    border-radius: 0;
+    border-color: #0a0612;
+    background: linear-gradient(180deg, #32204a 0%, #241634 100%);
+    box-shadow: 5px 5px 0 rgba(5, 2, 10, .7);
+  }
+  :scope[data-theme="gothic-painted"] .pack-box__front {
+    border-radius: 6px 6px 14px 14px;
+    border-color: var(--outline);
+    background: linear-gradient(180deg, #3b2540 0%, #231529 60%, #170f1f 100%);
+    box-shadow: 0 4px 0 rgba(0, 0, 0, .5), 0 22px 40px rgba(0, 0, 0, .55);
+  }
+  .pack-box__lid {
+    border: var(--outline-w) solid var(--outline);
+    border-radius: 6px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 34%, var(--surface-high)), color-mix(in srgb, var(--accent) 18%, var(--surface-high)));
+    box-shadow: 0 3px 0 rgba(0, 0, 0, .3), inset 0 2px 0 rgba(255, 255, 255, .08);
+  }
+  :scope[data-theme="gothic-pixel"] .pack-box__lid { border-radius: 0; border-color: #0a0612; background: linear-gradient(180deg, #3f2a5e 0%, #2f1e49 100%); box-shadow: 3px 3px 0 #0a0612, inset 0 3px 0 rgba(242, 193, 78, .35); }
+  :scope[data-theme="gothic-painted"] .pack-box__lid { border-radius: 5px; border-color: var(--outline); background: linear-gradient(180deg, #4a2f52 0%, #2c1c36 100%); box-shadow: 0 3px 0 rgba(0, 0, 0, .5), inset 0 2px 0 rgba(255, 230, 180, .1); }
+  .pack-box__back { border-radius: 6px 6px 4px 4px; }
+  .pack-box__cavity { box-shadow: inset 0 12px 18px rgba(0, 0, 0, .7); }
+  :scope[data-theme="gothic-painted"] .pack-box__cavity { background: radial-gradient(ellipse at 50% 80%, #3a1730 0%, #120a19 62%, #07040c 100%); }
+
+  .pack {
+    border-radius: 6px;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 55%, var(--surface-high)) 0%, color-mix(in srgb, var(--accent) 26%, var(--surface)) 52%, color-mix(in srgb, var(--accent) 14%, var(--bg)) 100%);
+    border: var(--outline-w) solid var(--outline);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, .42), inset 0 0 0 2px rgba(255, 255, 255, .06);
+  }
+  :scope[data-theme="gothic-pixel"] .pack { border-radius: 0; border-color: #0a0612; box-shadow: 5px 5px 0 rgba(5, 2, 10, .7); background: linear-gradient(160deg, #4a2f72 0%, #34204f 50%, #211433 100%); }
+  :scope[data-theme="gothic-painted"] .pack { border-radius: 7px; border-color: var(--outline); background: linear-gradient(160deg, #8f2c3f 0%, #4a1f38 52%, #231428 100%); box-shadow: 0 10px 22px rgba(0, 0, 0, .55), inset 0 0 0 2px rgba(255, 220, 160, .12); }
+  .pack__count { background: rgba(8, 5, 14, .6); color: var(--text); }
+  .pack__brand, .pack__kind { color: var(--text); }
+  :scope[data-theme="gothic-pixel"] .pack__brand { text-transform: uppercase; letter-spacing: .14em; color: var(--favorite); }
+  :scope[data-theme="gothic-painted"] .pack__brand { font-style: italic; letter-spacing: .06em; font-size: 15px; }
+
+  /* Мини-карты бустера превращаются в летучих мышей / воронов. */
+  .pack__mini {
+    border: 0;
+    background: url("sprites/pixel/bat.png") center / contain no-repeat;
+    box-shadow: none;
+    image-rendering: pixelated;
+    top: 58px;
+    width: 46px;
+    height: 34px;
+    margin-left: -23px;
+  }
+  .pack__mini::after { display: none; }
+  :scope[data-theme="gothic-painted"] .pack__mini {
+    background-image: url("sprites/painted/bat.svg");
+    image-rendering: auto;
+    width: 64px;
+    height: 40px;
+    margin-left: -32px;
+    top: 52px;
+  }
+
+  .pack-scene__glow { background: radial-gradient(circle, color-mix(in srgb, var(--favorite) 46%, transparent), color-mix(in srgb, var(--accent) 30%, transparent) 42%, transparent 68%); }
+  .pack-screen__eyebrow { color: var(--favorite); }
+  :scope[data-theme="gothic-pixel"] .pack-screen__eyebrow { letter-spacing: .12em; }
+  :scope[data-theme="gothic-painted"] .pack-screen__eyebrow { font-style: italic; letter-spacing: .08em; font-size: 13px; }
+  .pack-screen__sub { color: var(--text-dim); }
+
+  /* ---------- Своя рамка окна ---------- */
+
+  .titlebar { height: 42px; padding: 0 12px 0 18px; }
+  .titlebar__title { font-weight: 800; letter-spacing: .03em; }
+  .wincontrols { gap: 6px; }
+  .winbtn { width: 40px; height: 28px; border-radius: 6px; border: 1px solid transparent; }
+
+  :scope[data-theme="gothic-pixel"] .titlebar {
+    height: 38px;
+    padding: 0 8px 0 14px;
+    background: rgba(18, 11, 28, .84);
+    border-bottom: 3px solid #0a0612;
+  }
+  :scope[data-theme="gothic-pixel"] .titlebar__logo {
+    width: 10px;
+    height: 10px;
+    border-radius: 0;
+    background: var(--favorite);
+    box-shadow: 2px 2px 0 #0a0612;
+    transform: none;
+  }
+  :scope[data-theme="gothic-pixel"] .titlebar__title {
+    color: var(--favorite);
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    font-size: 12.5px;
+  }
+  :scope[data-theme="gothic-pixel"] .winbtn {
+    border: 2px solid #0a0612;
+    border-radius: 0;
+    background: var(--surface-high);
+    color: var(--text);
+    box-shadow: 2px 2px 0 #0a0612;
+    transition: transform 80ms steps(2), background 80ms, box-shadow 80ms, color 80ms;
+  }
+  :scope[data-theme="gothic-pixel"] .winbtn:hover { background: var(--surface-max); transform: translate(-1px, -1px); color: var(--text); }
+  :scope[data-theme="gothic-pixel"] .winbtn:active { transform: translate(2px, 2px); box-shadow: none; }
+  :scope[data-theme="gothic-pixel"] .winbtn--close:hover { background: #b5303f; color: #fff; }
+  :scope[data-theme="gothic-pixel"] .winbtn--close:active { background: #932534; color: #fff; }
+
+  :scope[data-theme="gothic-painted"] .titlebar {
+    background: linear-gradient(180deg, rgba(18, 12, 24, .8), rgba(18, 12, 24, .44));
+    border-bottom: 1px solid rgba(138, 100, 44, .55);
+  }
+  :scope[data-theme="gothic-painted"] .titlebar__logo {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #f8dd92, #b9822e);
+    box-shadow: 0 0 0 2px rgba(226, 181, 86, .35);
+    transform: none;
+  }
+  :scope[data-theme="gothic-painted"] .titlebar__title { font-style: italic; color: #e9b44c; letter-spacing: .04em; font-size: 15px; }
+  :scope[data-theme="gothic-painted"] .winbtn { color: #cdb6a8; }
+  :scope[data-theme="gothic-painted"] .winbtn:hover {
+    background: rgba(60, 41, 71, .74);
+    border-color: var(--outline);
+    color: #f8e9cc;
+    box-shadow: none;
+  }
+  :scope[data-theme="gothic-painted"] .winbtn--close:hover {
+    background: linear-gradient(180deg, #c23a4e 0%, #7c1d30 100%);
+    border-color: #e2b556;
+    color: #f8e9cc;
+  }
+}

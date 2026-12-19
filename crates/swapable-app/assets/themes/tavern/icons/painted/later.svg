@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+<defs>
+  <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#ffe9a8"/><stop offset="0.5" stop-color="#e8ae48"/><stop offset="1" stop-color="#9c6420"/>
+  </linearGradient>
+  <linearGradient id="e" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffe07a"/><stop offset="0.45" stop-color="#ff9832"/><stop offset="1" stop-color="#c9381c"/>
+  </linearGradient>
+  <linearGradient id="n" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#d8f0a4"/><stop offset="0.5" stop-color="#8fc85e"/><stop offset="1" stop-color="#4a7f2e"/>
+  </linearGradient>
+  <linearGradient id="c" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff6de"/><stop offset="1" stop-color="#d9bf92"/>
+  </linearGradient>
+  <linearGradient id="wg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#ffe19a"/><stop offset="0.42" stop-color="#d99a44"/><stop offset="0.8" stop-color="#9a5f28"/><stop offset="1" stop-color="#6e401c"/>
+  </linearGradient>
+</defs>
+
+<rect x="5" y="3" width="22" height="5.2" rx="2" fill="url(#g)" stroke="#1a0c06" stroke-width="5" paint-order="stroke"/>
+<rect x="5" y="23.8" width="22" height="5.2" rx="2" fill="url(#g)" stroke="#1a0c06" stroke-width="5" paint-order="stroke"/>
+<path d="M9 7.5h14l-7 9z" fill="url(#c)" stroke="#1a0c06" stroke-width="5" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M9 24.5h14l-7-9z" fill="url(#c)" stroke="#1a0c06" stroke-width="5" stroke-linejoin="round" paint-order="stroke"/>
+<path d="M11.6 8.6h8.8L16 13.4z" fill="url(#e)"/>
+<path d="M11.6 23.4h8.8L16 18.6z" fill="url(#e)"/>
+<path d="M16 13.4v5.2" stroke="url(#e)" stroke-width="1.6"/>
+</svg>

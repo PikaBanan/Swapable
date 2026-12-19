@@ -1,0 +1,652 @@
+/* Тема «Карманные монстры»: яркое приключение, звёздные шары и корзина.
+   Два варианта одного стиля:
+     • pocket-pixel   — пиксельный ретро-квест: синие панели, ступенчатые анимации,
+                        пиксельные спрайты-иконки, сине-золотая рама-9-slice, облака на фоне;
+     • pocket-painted — светлая рисованная история: фон с холмами и деревушкой,
+                        золотая рама с листьями, мягкие тени, округлый шрифт.
+   Удаление в обоих вариантах — отправка в корзину: карта улетает по дуге в мусорное
+   ведро, которое выскакивает слева внизу, крышка открывается и захлопывается
+   (sw-leave-trash + theme.js поднимает корзину). Токены — на элементе с data-theme;
+   оформление — в @scope с границей .theme-preview[data-theme]. */
+
+/* ---------- Вариант «Пиксель-арт» ---------- */
+
+[data-theme="pocket-pixel"] {
+  --bg: #152a40;
+  --surface: #1d334b;
+  --surface-high: #284563;
+  --surface-max: #375c80;
+  --line: #4f7da6;
+  --text: #f7f1dc;
+  --text-dim: #b8d0e6;
+  --keep: #7bd67a;
+  --delete: #ff6b5e;
+  --favorite: #ffd24d;
+  --warn: #ffa245;
+  --art-bg: #0d1b2b;
+  --outline: #0c1f33;
+  --outline-w: 3px;
+  --shadow-card: 0 0 0 0 transparent, 8px 8px 0 rgba(6, 16, 28, .65);
+  --shadow-float: 10px 10px 0 rgba(6, 16, 28, .7);
+  --radius: 0px;
+  --radius-sm: 0px;
+  --font: "Consolas", "Cascadia Mono", "Courier New", monospace;
+  --motion-fast: 80ms;
+  --motion: 240ms;
+  --motion-slow: 400ms;
+  background-color: var(--bg);
+  background-image:
+    url("sprites/pixel/bg-clouds.png"),
+    linear-gradient(180deg, #2d5a86 0%, #1a3a58 55%, #122a42 100%);
+  background-size: 192px 96px, 100% 100%;
+  background-repeat: repeat, no-repeat;
+
+  --icon-undo: url("icons/pixel/undo.png");
+  --icon-delete: url("icons/pixel/delete.png");
+  --icon-close: url("icons/pixel/delete.png");
+  --icon-later: url("icons/pixel/later.png");
+  --icon-favorite: url("icons/pixel/favorite.png");
+  --icon-keep: url("icons/pixel/keep.png");
+  --icon-settings: url("icons/pixel/settings.png");
+  --icon-star: url("icons/pixel/star.png");
+}
+
+/* ---------- Вариант «Живописная» ---------- */
+
+[data-theme="pocket-painted"] {
+  --bg: #e9efdf;
+  --surface: #fbf4df;
+  --surface-high: #fffaf0;
+  --surface-max: #ecdfc2;
+  --line: #cdb790;
+  --text: #334252;
+  --text-dim: #677485;
+  --keep: #3a9450;
+  --delete: #cc4038;
+  --favorite: #b07510;
+  --warn: #c86e1c;
+  --art-bg: #e7dfca;
+  --outline: #b5863a;
+  --outline-w: 2px;
+  --shadow-card: 0 16px 34px rgba(68, 82, 60, .3);
+  --shadow-float: 0 26px 60px rgba(68, 82, 60, .34);
+  --radius: 12px;
+  --radius-sm: 9px;
+  --font: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --motion-fast: 160ms;
+  --motion: 380ms;
+  --motion-slow: 640ms;
+  --favorite-pack: 220ms;
+  --pack-lid: 420ms;
+  --pack-rise: 440ms;
+  --pack-burst: 300ms;
+  --motion-pack: 1220ms;
+  background-color: var(--bg);
+  background-image: url("textures/backdrop-painted.jpg");
+  background-size: cover;
+  background-position: center center;
+
+  --icon-undo: url("icons/painted/undo.svg");
+  --icon-delete: url("icons/painted/delete.svg");
+  --icon-close: url("icons/painted/delete.svg");
+  --icon-later: url("icons/painted/later.svg");
+  --icon-favorite: url("icons/painted/favorite.svg");
+  --icon-keep: url("icons/painted/keep.svg");
+  --icon-settings: url("icons/painted/settings.svg");
+  --icon-star: url("icons/painted/star.svg");
+}
+
+/* ---------- Общие токены стиля ---------- */
+
+[data-theme^="pocket"] {
+  --accent-soft: color-mix(in srgb, var(--accent) 26%, var(--surface-high));
+  --outline-soft: color-mix(in srgb, var(--outline) 62%, transparent);
+  --stamp-bg: var(--surface);
+}
+
+/* ---------- Общие keyframes (глобальны; применяются, пока активна тема) ---------- */
+
+/* Крышка коробки откидывается вверх-влево, освобождая проём. */
+@keyframes sw-pack-lid {
+  0% { transform: translate(0, 0) rotate(0deg); z-index: 6; opacity: 1; }
+  25% { transform: translate(3px, -4px) rotate(2deg); z-index: 6; opacity: 1; }
+  26% { z-index: 3; }
+  100% { transform: translate(-24px, -82px) rotate(-14deg); z-index: 3; opacity: .92; }
+}
+/* Вместо мини-карт из бустера вылетают звёздные шары. */
+@keyframes sw-burst-1 {
+  0% { transform: translate(0, 0) rotate(0deg) scale(.6); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(-102px, -152px) rotate(-24deg) scale(1.15); opacity: 0; }
+}
+@keyframes sw-burst-2 {
+  0% { transform: translate(0, 0) rotate(0deg) scale(.6); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(2px, -190px) rotate(6deg) scale(1.2); opacity: 0; }
+}
+@keyframes sw-burst-3 {
+  0% { transform: translate(0, 0) rotate(0deg) scale(.6); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(104px, -148px) rotate(24deg) scale(1.15); opacity: 0; }
+}
+/* Удаление — отправка в корзину: карта летит по дуге влево-вниз к мусорному ведру
+   (его ставит theme.js и передаёт координаты через --trash-*), уменьшается и падает
+   внутрь. Без координат (сокращённые анимации) — просто улетает влево.
+   Имя начинается с sw-leave: по animationend слой жестов узнаёт, что карта ушла. */
+@keyframes sw-leave-trash {
+  0% { transform: translate(var(--drag-x, 0px), calc(var(--rest-y) + var(--drag-y, 0px))) rotate(var(--drag-rot, 0deg)) scale(var(--rest-s)); opacity: var(--rest-o); }
+  45% { transform: translate(calc(var(--drag-x, 0px) + var(--trash-mx, -28vw)), calc(var(--rest-y) + var(--drag-y, 0px) + var(--trash-my, -4vh))) rotate(calc(var(--drag-rot, 0deg) - 9deg)) scale(calc(var(--rest-s) * .82)); opacity: 1; }
+  100% { transform: translate(calc(var(--drag-x, 0px) + var(--trash-x, -55vw)), calc(var(--rest-y) + var(--drag-y, 0px) + var(--trash-y, 6vh))) rotate(calc(var(--drag-rot, 0deg) - 26deg)) scale(calc(var(--rest-s) * .22)); opacity: 0; }
+}
+
+/* ---------- Корзина для удалённых карт (живёт в #theme-fx, вне #app) ---------- */
+
+.sw-bin {
+  position: absolute;
+  width: 76px;
+  height: 84px;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 8px 10px rgba(10, 20, 24, .38));
+}
+.sw-bin__body, .sw-bin__lid {
+  position: absolute;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+.sw-bin--pixel .sw-bin__body { left: 6px; top: 16px; width: 64px; height: 64px; background-image: url("sprites/pixel/trash-bin.png"); image-rendering: pixelated; }
+.sw-bin--pixel .sw-bin__lid { left: 0; top: 0; width: 76px; height: 25px; background-image: url("sprites/pixel/trash-lid.png"); image-rendering: pixelated; transform-origin: 18% 78%; }
+.sw-bin--painted .sw-bin__body { left: 6px; top: 14px; width: 64px; height: 66px; background-image: url("sprites/painted/trash-bin.svg"); }
+.sw-bin--painted .sw-bin__lid { left: 2px; top: 0; width: 72px; height: 20px; background-image: url("sprites/painted/trash-lid.svg"); transform-origin: 14% 84%; }
+
+/* ---------- Оформление ---------- */
+
+@scope ([data-theme^="pocket"]) to (.theme-preview[data-theme]) {
+  /* Иконки — картинки-спрайты вместо масок. */
+  .icon {
+    background-color: transparent;
+    -webkit-mask: none;
+    mask: none;
+    background-image: var(--icon, none);
+    background-position: center;
+    background-size: contain;
+    background-repeat: no-repeat;
+  }
+  :scope[data-theme="pocket-pixel"] .icon { image-rendering: pixelated; }
+
+  :scope[data-theme="pocket-pixel"] .modal { background: rgba(6, 16, 28, .72); }
+  :scope[data-theme="pocket-painted"] .modal { background: rgba(38, 58, 48, .34); backdrop-filter: blur(4px); }
+
+  /* ---------- Кнопки ---------- */
+
+  .btn {
+    border: var(--outline-w) solid var(--outline);
+    background: var(--surface-high);
+    color: var(--text);
+    font-weight: 800;
+    letter-spacing: .02em;
+  }
+  .btn:hover { background: var(--surface-max); }
+  .btn--primary { background: var(--accent); color: var(--on-accent); }
+  .btn--ghost { background: var(--surface-high); color: var(--text); padding: 9px 15px; font-size: 13px; }
+  .btn--icon { width: 56px; height: 56px; padding: 0; }
+  .btn--icon .icon { width: 28px; height: 28px; }
+  .modal__close { width: 42px; height: 42px; box-shadow: none; }
+  .modal__close .icon { width: 18px; height: 18px; }
+
+  /* Пиксель-арт: жёсткие ступени, блочная тень, «вдавливание». */
+  :scope[data-theme="pocket-pixel"] .btn {
+    border-color: #0c1f33;
+    border-radius: 0;
+    box-shadow: inset -3px -3px 0 rgba(0, 0, 0, .42), inset 3px 3px 0 rgba(200, 235, 255, .16), 3px 3px 0 #081522;
+    transition: transform 80ms steps(2), background 80ms, box-shadow 80ms;
+  }
+  :scope[data-theme="pocket-pixel"] .btn:hover { background: var(--surface-max); transform: translate(-1px, -1px); }
+  :scope[data-theme="pocket-pixel"] .btn:active { transform: translate(2px, 2px); box-shadow: inset -3px -3px 0 rgba(0, 0, 0, .42), inset 3px 3px 0 rgba(200, 235, 255, .16), 0 0 0 #081522; }
+  :scope[data-theme="pocket-pixel"] .btn:disabled { box-shadow: none; }
+  :scope[data-theme="pocket-pixel"] .btn--ghost { border-color: var(--line); }
+
+  /* Живописная (светлая): кремовые кнопки с золотой окантовкой и мягкой тенью. */
+  :scope[data-theme="pocket-painted"] .btn {
+    border-radius: 11px;
+    border-color: var(--outline);
+    background: linear-gradient(180deg, #fffdf6 0%, #f3e8cf 100%);
+    color: #34455a;
+    box-shadow: 0 3px 0 #c9b386, 0 6px 14px rgba(60, 78, 62, .18);
+    font-weight: 800;
+    transition: transform var(--motion-fast) var(--ease), background var(--motion-fast), box-shadow var(--motion-fast);
+  }
+  :scope[data-theme="pocket-painted"] .btn:hover { background: linear-gradient(180deg, #ffffff 0%, #f8efd9 100%); transform: translateY(-1px); }
+  :scope[data-theme="pocket-painted"] .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #c9b386; }
+  :scope[data-theme="pocket-painted"] .btn:disabled { box-shadow: none; opacity: .5; transform: none; }
+  :scope[data-theme="pocket-painted"] .btn--primary {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 86%, white) 0%, var(--accent) 100%);
+    color: var(--on-accent);
+    border-color: #b07a2a;
+    box-shadow: 0 3px 0 #b07a2a, 0 8px 16px rgba(120, 80, 20, .22);
+  }
+  :scope[data-theme="pocket-painted"] .btn--ghost { border-color: #c9ae76; background: rgba(255, 250, 240, .9); box-shadow: 0 2px 0 #cdb88c; }
+
+  /* ---------- Переключатели ---------- */
+
+  .seg { gap: 6px; }
+  .seg button {
+    border: var(--outline-w) solid var(--outline-soft);
+    background: var(--surface-high);
+    color: var(--text-dim);
+    border-radius: 0;
+    padding: 6px 12px;
+    font-weight: 800;
+    box-shadow: none;
+  }
+  .seg button:hover { color: var(--text); background: var(--surface-max); }
+  .seg button.is-active { border-color: var(--outline); background: var(--accent-soft); color: var(--text); }
+  .seg button.is-active::after { display: none; }
+  .seg--mode button { padding: 5px 11px; font-size: 13px; }
+
+  :scope[data-theme="pocket-pixel"] .seg button { border-color: #0c1f33; box-shadow: 2px 2px 0 #081522; }
+  :scope[data-theme="pocket-pixel"] .seg button:active { transform: translate(2px, 2px); box-shadow: none; }
+  :scope[data-theme="pocket-painted"] .seg button { border-radius: 9px; border-color: #d3bd92; background: linear-gradient(180deg, #fffdf6 0%, #f5ecd7 100%); color: #5f6f82; padding: 6px 13px; box-shadow: 0 2px 0 #d6c39c; }
+  :scope[data-theme="pocket-painted"] .seg button:hover { color: #34455a; border-color: var(--outline); }
+  :scope[data-theme="pocket-painted"] .seg button.is-active {
+    border-color: #b5863a;
+    background: linear-gradient(180deg, #fff3d0 0%, #ffe0a4 100%);
+    color: #4a3410;
+    box-shadow: 0 2px 0 #b5863a;
+  }
+
+  /* ---------- Карта ---------- */
+
+  .card { border-radius: var(--radius); box-shadow: var(--shadow-card); }
+  .card__frame { padding: 16px 16px 14px; gap: 11px; }
+  .card__title { font-weight: 800; letter-spacing: .02em; }
+  .card__art { border-radius: 8px; border: 2px solid var(--outline-soft); }
+
+  /* Пиксель-арт: синяя рама-9-slice с кремовой кромкой и золотыми углами. */
+  :scope[data-theme="pocket-pixel"] .card {
+    border: 16px solid transparent;
+    border-image: url("sprites/pixel/frame9.png") 16 fill / 16px / 0 stretch;
+    border-radius: 0;
+    background: var(--surface);
+    box-shadow: 8px 8px 0 rgba(6, 16, 28, .65);
+  }
+  :scope[data-theme="pocket-pixel"] .card__frame { padding: 2px 4px 2px; gap: 8px; }
+  :scope[data-theme="pocket-pixel"] .card__art { border-radius: 0; border: 2px solid var(--line); }
+  :scope[data-theme="pocket-pixel"] .card__title { text-transform: uppercase; letter-spacing: .05em; font-size: 13.5px; color: var(--favorite); }
+  :scope[data-theme="pocket-pixel"] .card__type { letter-spacing: .08em; font-size: 11px; }
+  :scope[data-theme="pocket-pixel"] .card__text { font-size: 12px; }
+
+  /* Живописная: золотая рама с листьями (SVG 120×120, слайс 40), кремовый холст. */
+  :scope[data-theme="pocket-painted"] .card {
+    border: 30px solid transparent;
+    border-image: url("sprites/painted/frame9.svg") 40 fill / 30px / 0 stretch;
+    border-radius: 0;
+    background: linear-gradient(180deg, #fffaf0 0%, #f3e8cd 100%);
+    box-shadow: var(--shadow-card);
+  }
+  :scope[data-theme="pocket-painted"] .card__frame { padding: 4px 6px 4px; gap: 9px; }
+  :scope[data-theme="pocket-painted"] .card__title { font-size: 16px; letter-spacing: .01em; color: #9a5e12; }
+  :scope[data-theme="pocket-painted"] .card__art { border-radius: 8px; border: 2px solid #d9c08a; box-shadow: inset 0 0 18px rgba(120, 90, 40, .16); background: var(--art-bg); }
+  :scope[data-theme="pocket-painted"] .card__type { font-size: 11.5px; letter-spacing: .06em; font-weight: 700; color: #7a6a55; }
+  :scope[data-theme="pocket-painted"] .card__text { font-size: 13px; font-weight: 600; color: #7a6a55; }
+
+  .deck--photo .card::before { display: none; }
+  /* «Только фото»: кадр и подпись под ним занимают всю внутреннюю область рамы. */
+  :scope[data-theme^="pocket"] .deck--photo .card__frame { padding: 0; gap: 0; }
+  :scope[data-theme="pocket-pixel"] .deck--photo .card__art { border-radius: 0; }
+  :scope[data-theme="pocket-painted"] .deck--photo .card__art { border-radius: 8px 8px 0 0; }
+  :scope[data-theme="pocket-painted"] .deck--photo .card { background: var(--surface); }
+
+  /* ---------- Штампы и протектор ---------- */
+
+  .stamp {
+    border: var(--outline-w) solid var(--outline);
+    border-radius: 0;
+    background: var(--stamp-bg);
+    font-weight: 800;
+    letter-spacing: .05em;
+  }
+  :scope[data-theme="pocket-pixel"] .stamp { border-color: #0c1f33; box-shadow: 3px 3px 0 #081522; }
+  :scope[data-theme="pocket-painted"] .stamp {
+    border-radius: 12px;
+    border: 2px solid var(--outline);
+    background: rgba(255, 250, 240, .95);
+    box-shadow: 0 3px 0 #c9b386, 0 6px 14px rgba(50, 64, 52, .22);
+    letter-spacing: .02em;
+    font-size: 19px;
+  }
+
+  .card__sleeve {
+    border-radius: inherit;
+    background:
+      linear-gradient(180deg, color-mix(in srgb, var(--favorite) 24%, transparent), transparent 40%, transparent 64%, color-mix(in srgb, var(--favorite) 18%, transparent)),
+      repeating-linear-gradient(45deg, rgba(255, 255, 255, .05) 0 6px, transparent 6px 12px);
+    box-shadow: inset 0 0 0 4px var(--favorite), inset 0 0 0 8px #0c1f33;
+  }
+  .card__sleeve::after { display: none; }
+  :scope[data-theme="pocket-pixel"] .card__sleeve {
+    background: color-mix(in srgb, var(--favorite) 16%, transparent);
+    box-shadow: inset 0 0 0 4px var(--favorite), inset 0 0 0 8px #0c1f33;
+  }
+  :scope[data-theme="pocket-painted"] .card__sleeve {
+    background: linear-gradient(180deg, rgba(255, 214, 110, .42), rgba(200, 150, 50, .34));
+    box-shadow: inset 0 0 0 3px #e0a83a, inset 0 0 0 6px rgba(120, 84, 24, .55), inset 0 0 60px rgba(255, 224, 140, .42);
+  }
+
+  /* ---------- Ступенчатые анимации пиксель-арта ---------- */
+
+  :scope[data-theme="pocket-pixel"] .card--leaving[data-dir="left"],
+  :scope[data-theme="pocket-pixel"] .card--leaving[data-dir="right"],
+  :scope[data-theme="pocket-pixel"] .card--leaving[data-dir="down"] { animation-timing-function: steps(9, end); }
+  :scope[data-theme="pocket-pixel"] .card--leaving[data-dir="up"] { animation-timing-function: steps(8, end); }
+  /* Удаление — в корзину (см. sw-leave-trash выше). */
+  :scope[data-theme="pocket-pixel"] .card--leaving[data-dir="left"] { animation: sw-leave-trash calc(var(--motion) + 220ms) steps(9, end) both; }
+  :scope[data-theme="pocket-painted"] .card--leaving[data-dir="left"] { animation: sw-leave-trash calc(var(--motion) + 180ms) cubic-bezier(.45, 0, .7, 1) both; }
+  :scope[data-theme="pocket-pixel"] .card--return { animation-timing-function: steps(7, end); }
+  :scope[data-theme="pocket-pixel"] .deck .card--settling { animation-timing-function: steps(6, end); }
+  :scope[data-theme="pocket-pixel"] .deck--fresh .card--top,
+  :scope[data-theme="pocket-pixel"] .deck--fresh .card--1,
+  :scope[data-theme="pocket-pixel"] .deck--fresh .card--2 { animation-timing-function: steps(6, end); }
+  :scope[data-theme="pocket-pixel"] .pack-scene.is-opening .pack-box { animation-timing-function: steps(3, end); }
+  :scope[data-theme="pocket-pixel"] .pack-scene.is-opening .pack-box__lid { animation-timing-function: steps(6, end); }
+  :scope[data-theme="pocket-pixel"] .pack-scene.is-opening .pack { animation-timing-function: steps(8, end), steps(5, end); }
+  :scope[data-theme="pocket-pixel"] .pack-scene.is-opening .pack__mini--1,
+  :scope[data-theme="pocket-pixel"] .pack-scene.is-opening .pack__mini--2,
+  :scope[data-theme="pocket-pixel"] .pack-scene.is-opening .pack__mini--3 { animation-timing-function: steps(10, end); }
+
+  /* ---------- Прогресс, панели, списки ---------- */
+
+  .progress__bar {
+    height: 14px;
+    padding: 2px;
+    gap: 2px;
+    border: var(--outline-w) solid var(--outline);
+    background: var(--surface-high);
+    border-radius: 0;
+  }
+  .progress__keep, .progress__delete { border-radius: 0; }
+  .progress__text { font-weight: 700; letter-spacing: .02em; }
+  :scope[data-theme="pocket-pixel"] .progress__bar { border-color: #0c1f33; box-shadow: 2px 2px 0 #081522; }
+  :scope[data-theme="pocket-painted"] .progress__bar { border-radius: 999px; border-color: #b5863a; background: #fffaf0; box-shadow: 0 2px 0 #c9b386; }
+  :scope[data-theme="pocket-painted"] .progress__keep { background: #4fae62; }
+  :scope[data-theme="pocket-painted"] .progress__delete { background: #e05a52; }
+  :scope[data-theme="pocket-painted"] .progress__keep,
+  :scope[data-theme="pocket-painted"] .progress__delete { border-radius: 999px; }
+
+  .picker__card, .summary__card, .modal__card {
+    border: var(--outline-w) solid var(--outline);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-float);
+  }
+  :scope[data-theme="pocket-pixel"] .picker__card,
+  :scope[data-theme="pocket-pixel"] .summary__card,
+  :scope[data-theme="pocket-pixel"] .modal__card {
+    border: 16px solid transparent;
+    border-image: url("sprites/pixel/frame9.png") 16 fill / 16px / 0 stretch;
+    border-radius: 0;
+    background: var(--surface);
+    box-shadow: 10px 10px 0 rgba(6, 16, 28, .7);
+  }
+  :scope[data-theme="pocket-painted"] .picker__card,
+  :scope[data-theme="pocket-painted"] .summary__card,
+  :scope[data-theme="pocket-painted"] .modal__card {
+    border: 40px solid transparent;
+    border-image: url("sprites/painted/frame9.svg") 40 fill / 40px / 0 stretch;
+    border-radius: 0;
+    background: linear-gradient(180deg, #fffaf0 0%, #f3e8cd 100%);
+    color: var(--text);
+    box-shadow: var(--shadow-float);
+  }
+  :scope[data-theme="pocket-painted"] .picker__card { padding: 30px; background: linear-gradient(180deg, rgba(255, 250, 240, .94) 0%, rgba(244, 233, 208, .96) 100%); }
+  :scope[data-theme="pocket-painted"] .modal__card { padding: 24px 28px; }
+  :scope[data-theme="pocket-painted"] .summary__card { padding: 30px 32px; }
+
+  /* Текст поверх рисованного фона (верхняя панель, подсказки, экран пачки):
+     тёмные чернила со светлым ореолом, чтобы читались на небе и холмах. */
+  :scope[data-theme="pocket-painted"] .topbar__name,
+  :scope[data-theme="pocket-painted"] .progress__text,
+  :scope[data-theme="pocket-painted"] .progress__text b,
+  :scope[data-theme="pocket-painted"] .hint {
+    text-shadow: 0 1px 0 rgba(255, 255, 255, .95), 0 0 12px rgba(255, 255, 255, .9);
+  }
+  :scope[data-theme="pocket-painted"] .progress__text,
+  :scope[data-theme="pocket-painted"] .hint { color: #22323f; font-weight: 800; }
+  :scope[data-theme="pocket-painted"] .topbar__name { color: #263748; }
+  :scope[data-theme="pocket-painted"] .pack-screen__info {
+    padding: 18px 22px;
+    border-radius: 16px;
+    border: 1px solid rgba(181, 134, 58, .55);
+    background: radial-gradient(130% 130% at 25% 20%, rgba(255, 250, 238, .9), rgba(255, 250, 238, .62) 68%, rgba(255, 250, 238, .24));
+    box-shadow: 0 10px 26px rgba(60, 78, 62, .16);
+  }
+  :scope[data-theme="pocket-painted"] .pack-screen__title { color: #2c3e50; }
+  :scope[data-theme="pocket-painted"] .pack-screen__sub { color: #526374; }
+  :scope[data-theme="pocket-painted"] .pack-screen__eyebrow { color: #a8641a; }
+
+  .recent, .stat, .summary__target { border: var(--outline-w) solid var(--outline-soft); border-radius: var(--radius-sm); }
+  :scope[data-theme="pocket-pixel"] .recent,
+  :scope[data-theme="pocket-pixel"] .stat,
+  :scope[data-theme="pocket-pixel"] .summary__target { border-color: var(--line); border-radius: 0; box-shadow: 3px 3px 0 #081522; }
+  :scope[data-theme="pocket-painted"] .recent,
+  :scope[data-theme="pocket-painted"] .stat,
+  :scope[data-theme="pocket-painted"] .summary__target { border-color: #d9c290; background: linear-gradient(180deg, #fffdf6 0%, #f7eed8 100%); box-shadow: 0 2px 0 #d2bd92; }
+  :scope[data-theme="pocket-painted"] .recent:hover { border-color: var(--outline); transform: translateY(-1px); }
+
+  .picker__logo { color: var(--favorite); }
+  :scope[data-theme="pocket-pixel"] .picker__logo { text-transform: uppercase; letter-spacing: .08em; text-shadow: 4px 4px 0 #081522; font-weight: 900; }
+  :scope[data-theme="pocket-painted"] .picker__logo { color: #a8641a; text-shadow: 0 2px 0 #fff, 0 4px 14px rgba(80, 60, 20, .3); }
+  .summary__title, .modal__title, .pack-screen__title { color: var(--text); }
+  :scope[data-theme="pocket-pixel"] .summary__title,
+  :scope[data-theme="pocket-pixel"] .modal__title,
+  :scope[data-theme="pocket-pixel"] .pack-screen__title { text-transform: uppercase; letter-spacing: .04em; }
+  .stat__value { font-weight: 900; }
+
+  /* ---------- Поля и выбор темы ---------- */
+
+  .field__label { letter-spacing: .03em; }
+  :scope[data-theme="pocket-painted"] .field__label { color: #2f4152; font-weight: 800; }
+
+  .select__trigger {
+    border-radius: var(--radius-sm);
+    border: var(--outline-w) solid var(--outline-soft);
+    background: var(--surface-high);
+    color: var(--text);
+    font-weight: 700;
+  }
+  :scope[data-theme="pocket-pixel"] .select__trigger { border-color: #0c1f33; border-radius: 0; box-shadow: 3px 3px 0 #081522; }
+  :scope[data-theme="pocket-painted"] .select__trigger { border-color: #c9b07c; background: linear-gradient(180deg, #fffdf6 0%, #f6eed9 100%); box-shadow: 0 2px 0 #d2bd92; }
+  :scope[data-theme="pocket-painted"] .select__trigger:hover { background: linear-gradient(180deg, #ffffff 0%, #faf3e2 100%); }
+  .select__menu { border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); }
+  :scope[data-theme="pocket-pixel"] .select__menu { border-color: var(--outline); border-radius: 0; box-shadow: 6px 6px 0 rgba(6, 16, 28, .7); }
+  :scope[data-theme="pocket-painted"] .select__menu { border-color: #b5863a; box-shadow: 0 14px 30px rgba(70, 60, 30, .24); }
+  .select__option { border-radius: 0; }
+  :scope[data-theme="pocket-painted"] .select__option { border-radius: 8px; }
+  :scope[data-theme="pocket-pixel"] .select__option.is-active { background: var(--accent-soft); }
+  :scope[data-theme="pocket-painted"] .select__option:hover { background: #f6ecd4; }
+  :scope[data-theme="pocket-painted"] .select__option.is-active { background: color-mix(in srgb, var(--accent) 30%, #fffaf0); }
+  .select__group-name { letter-spacing: .1em; }
+  :scope[data-theme="pocket-painted"] .select__group-name { color: #8a6a32; letter-spacing: .05em; }
+
+  .swatch { border-radius: 0; border: 2px solid var(--outline-soft); }
+  :scope[data-theme="pocket-painted"] .swatch { border-radius: 50%; border-color: #d2bd92; }
+  .swatch.is-active { border-color: var(--text); box-shadow: none; }
+  :scope[data-theme="pocket-pixel"] .swatch.is-active { border-color: #0c1f33; box-shadow: 0 0 0 2px var(--favorite); }
+
+  input[type="range"] { -webkit-appearance: none; appearance: none; height: 28px; background: transparent; cursor: pointer; }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 12px;
+    background: var(--surface-high);
+    border: var(--outline-w) solid var(--outline);
+    border-radius: 0;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 22px;
+    margin-top: -7px;
+    background: var(--favorite);
+    border: 2px solid #0c1f33;
+    border-radius: 0;
+    box-shadow: 2px 2px 0 #081522;
+  }
+  :scope[data-theme="pocket-painted"] input[type="range"]::-webkit-slider-runnable-track { border-radius: 999px; height: 10px; border-color: #b5863a; background: #fffaf0; box-shadow: 0 1px 0 #d2bd92; }
+  :scope[data-theme="pocket-painted"] input[type="range"]::-webkit-slider-thumb {
+    border-radius: 50%;
+    width: 20px;
+    height: 20px;
+    margin-top: -7px;
+    border-color: #9a6a1c;
+    box-shadow: 0 2px 5px rgba(60, 50, 20, .4);
+    background: radial-gradient(circle at 35% 30%, #fff4c4, #f0b02e);
+  }
+
+  /* ---------- Пачка: коробка с звёздными шарами ---------- */
+
+  .pack-box__front {
+    border: var(--outline-w) solid var(--outline);
+    border-radius: 6px 6px 12px 12px;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 48px, rgba(0, 0, 0, .2) 48px 54px, transparent 54px 100%),
+      linear-gradient(180deg, color-mix(in oklch, var(--accent) 22%, var(--surface-high)), var(--surface-high));
+    box-shadow: 0 3px 0 rgba(0, 0, 0, .35), var(--shadow-float);
+  }
+  :scope[data-theme="pocket-pixel"] .pack-box__front {
+    border-radius: 0;
+    border-color: #0c1f33;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 48px, #0c1f33 48px 54px, transparent 54px 100%),
+      linear-gradient(180deg, #3f82c4 0%, #2a5f96 100%);
+    box-shadow: 5px 5px 0 rgba(6, 16, 28, .7);
+  }
+  :scope[data-theme="pocket-painted"] .pack-box__front {
+    border-radius: 10px 10px 18px 18px;
+    border-color: #b5863a;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 50px, rgba(110, 72, 26, .55) 50px 56px, transparent 56px 100%),
+      linear-gradient(180deg, #e8b866 0%, #c48a3a 60%, #9a6628 100%);
+    box-shadow: 0 4px 0 rgba(110, 72, 26, .5), 0 22px 40px rgba(60, 60, 30, .36);
+  }
+  .pack-box__lid {
+    border: var(--outline-w) solid var(--outline);
+    border-radius: 6px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 34%, var(--surface-high)), color-mix(in srgb, var(--accent) 18%, var(--surface-high)));
+    box-shadow: 0 3px 0 rgba(0, 0, 0, .3), inset 0 2px 0 rgba(255, 255, 255, .08);
+  }
+  :scope[data-theme="pocket-pixel"] .pack-box__lid { border-radius: 0; border-color: #0c1f33; background: linear-gradient(180deg, #4f96d8 0%, #3570ac 100%); box-shadow: 3px 3px 0 #081522, inset 0 3px 0 rgba(255, 236, 170, .4); }
+  :scope[data-theme="pocket-painted"] .pack-box__lid { border-radius: 9px; border-color: #b5863a; background: linear-gradient(180deg, #f5c878 0%, #d49a44 100%); box-shadow: 0 3px 0 rgba(110, 72, 26, .5), inset 0 2px 0 rgba(255, 246, 214, .5); }
+  .pack-box__back { border-radius: 6px 6px 4px 4px; }
+  .pack-box__cavity { box-shadow: inset 0 12px 18px rgba(0, 0, 0, .7); }
+  :scope[data-theme="pocket-painted"] .pack-box__cavity { background: radial-gradient(ellipse at 50% 80%, #5a7a8c 0%, #24405a 62%, #102438 100%); }
+
+  .pack {
+    border-radius: 6px;
+    background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 55%, var(--surface-high)) 0%, color-mix(in srgb, var(--accent) 28%, var(--surface)) 52%, color-mix(in srgb, var(--accent) 14%, var(--bg)) 100%);
+    border: var(--outline-w) solid var(--outline);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, .42), inset 0 0 0 2px rgba(255, 255, 255, .06);
+  }
+  :scope[data-theme="pocket-pixel"] .pack { border-radius: 0; border-color: #0c1f33; box-shadow: 5px 5px 0 rgba(6, 16, 28, .7); background: linear-gradient(160deg, #5ea6e6 0%, #3878b8 50%, #1f4a7a 100%); }
+  :scope[data-theme="pocket-painted"] .pack { border-radius: 10px; border-color: #8a5a1c; background: linear-gradient(160deg, #7fc0f0 0%, #4a90d4 52%, #2a62a0 100%); box-shadow: 0 10px 22px rgba(30, 50, 70, .4), inset 0 0 0 2px rgba(255, 250, 220, .22); }
+  .pack__count { background: rgba(8, 20, 34, .62); color: #fdf6e0; }
+  .pack__brand, .pack__kind { color: #fffaf0; }
+  :scope[data-theme="pocket-pixel"] .pack__brand { text-transform: uppercase; letter-spacing: .14em; color: #ffe58a; }
+  :scope[data-theme="pocket-painted"] .pack__brand { letter-spacing: .06em; font-size: 15px; font-weight: 900; text-shadow: 0 1px 4px rgba(10, 30, 60, .5); }
+  :scope[data-theme="pocket-painted"] .pack-box__label { color: #fffaf0; text-shadow: 0 1px 3px rgba(80, 48, 10, .75); }
+  :scope[data-theme="pocket-painted"] .pack-box__sub { color: #fff2d2; text-shadow: 0 1px 2px rgba(80, 48, 10, .7); }
+
+  /* Мини-карты бустера превращаются в звёздные шары. */
+  .pack__mini {
+    border: 0;
+    background: url("sprites/pixel/orb.png") center / contain no-repeat;
+    box-shadow: none;
+    image-rendering: pixelated;
+    top: 60px;
+    width: 38px;
+    height: 38px;
+    margin-left: -19px;
+  }
+  .pack__mini::after { display: none; }
+  :scope[data-theme="pocket-painted"] .pack__mini {
+    background-image: url("sprites/painted/orb.svg");
+    image-rendering: auto;
+    width: 48px;
+    height: 48px;
+    margin-left: -24px;
+    top: 54px;
+  }
+
+  .pack-scene__glow { background: radial-gradient(circle, color-mix(in srgb, var(--favorite) 52%, transparent), color-mix(in srgb, var(--accent) 32%, transparent) 42%, transparent 68%); }
+  .pack-screen__eyebrow { color: var(--favorite); }
+  :scope[data-theme="pocket-pixel"] .pack-screen__eyebrow { letter-spacing: .12em; }
+  :scope[data-theme="pocket-painted"] .pack-screen__eyebrow { letter-spacing: .1em; font-size: 12.5px; font-weight: 800; }
+  .pack-screen__sub { color: var(--text-dim); }
+
+  /* ---------- Своя рамка окна ---------- */
+
+  .titlebar { height: 42px; padding: 0 12px 0 18px; }
+  .titlebar__title { font-weight: 800; letter-spacing: .03em; }
+  .wincontrols { gap: 6px; }
+  .winbtn { width: 40px; height: 28px; border-radius: 6px; border: 1px solid transparent; }
+
+  :scope[data-theme="pocket-pixel"] .titlebar {
+    height: 38px;
+    padding: 0 8px 0 14px;
+    background: rgba(13, 27, 43, .84);
+    border-bottom: 3px solid #0c1f33;
+  }
+  :scope[data-theme="pocket-pixel"] .titlebar__logo {
+    width: 10px;
+    height: 10px;
+    border-radius: 0;
+    background: var(--favorite);
+    box-shadow: 2px 2px 0 #081522;
+    transform: none;
+  }
+  :scope[data-theme="pocket-pixel"] .titlebar__title {
+    color: #ffe58a;
+    text-transform: uppercase;
+    letter-spacing: .1em;
+    font-size: 12.5px;
+  }
+  :scope[data-theme="pocket-pixel"] .winbtn {
+    border: 2px solid #0c1f33;
+    border-radius: 0;
+    background: var(--surface-high);
+    color: var(--text);
+    box-shadow: 2px 2px 0 #081522;
+    transition: transform 80ms steps(2), background 80ms, box-shadow 80ms, color 80ms;
+  }
+  :scope[data-theme="pocket-pixel"] .winbtn:hover { background: var(--surface-max); transform: translate(-1px, -1px); color: var(--text); }
+  :scope[data-theme="pocket-pixel"] .winbtn:active { transform: translate(2px, 2px); box-shadow: none; }
+  :scope[data-theme="pocket-pixel"] .winbtn--close:hover { background: #b83a34; color: #fff; }
+  :scope[data-theme="pocket-pixel"] .winbtn--close:active { background: #982e29; color: #fff; }
+
+  :scope[data-theme="pocket-painted"] .titlebar {
+    background: linear-gradient(180deg, rgba(255, 250, 238, .86), rgba(255, 250, 238, .52));
+    border-bottom: 1px solid rgba(181, 134, 58, .45);
+  }
+  :scope[data-theme="pocket-painted"] .titlebar__logo {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff4b0, #f0a82e);
+    box-shadow: 0 0 0 2px #b5863a, 0 2px 4px rgba(90, 60, 20, .3);
+    transform: none;
+  }
+  :scope[data-theme="pocket-painted"] .titlebar__title { color: #7a4a12; letter-spacing: .02em; font-weight: 900; }
+  :scope[data-theme="pocket-painted"] .winbtn { width: 40px; height: 28px; border-radius: 9px; color: #5c6b7c; }
+  :scope[data-theme="pocket-painted"] .winbtn:hover {
+    background: linear-gradient(180deg, #fffdf6 0%, #f3e8cf 100%);
+    border-color: #c9ae76;
+    color: #34455a;
+    box-shadow: 0 2px 0 #cdb88c;
+  }
+  :scope[data-theme="pocket-painted"] .winbtn:active { transform: translateY(1px); box-shadow: none; }
+  :scope[data-theme="pocket-painted"] .winbtn--close:hover {
+    background: linear-gradient(180deg, #e0625a 0%, #c23a32 100%);
+    border-color: #8f2a24;
+    color: #fff;
+    box-shadow: 0 2px 0 #8f2a24;
+  }
+  :scope[data-theme="pocket-painted"] .winbtn--close:active { box-shadow: none; }
+}

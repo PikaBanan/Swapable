@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+<defs>
+  <linearGradient id="wg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#ffe19a"/><stop offset="0.42" stop-color="#d99a44"/><stop offset="0.8" stop-color="#9a5f28"/><stop offset="1" stop-color="#6e401c"/>
+  </linearGradient>
+  <linearGradient id="em" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffd66a"/><stop offset="1" stop-color="#d63c1c"/>
+  </linearGradient>
+  <linearGradient id="gr" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#ffe9a8"/><stop offset="1" stop-color="#a86a26"/>
+  </linearGradient>
+  <g id="corner">
+    <path d="M13 36C13 21 21 13 36 13" fill="none" stroke="url(#gr)" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M18 29C19 23 22 20 28 18" fill="none" stroke="url(#gr)" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M29 22c4-3 9-2 11 1-4 1-8 1-11-1z" fill="url(#gr)" stroke="#2a150a" stroke-width="1"/>
+    <path d="M22 29c-3-4-2-9 1-11 1 4 1 8-1 11z" fill="url(#gr)" stroke="#2a150a" stroke-width="1"/>
+    <path d="M26 19 31 26 26 33 21 26z" fill="url(#em)" stroke="#2a150a" stroke-width="1.4" stroke-linejoin="round"/>
+    <circle cx="13" cy="13" r="2.4" fill="url(#gr)" stroke="#2a150a" stroke-width="1"/>
+    <circle cx="38" cy="9" r="1.5" fill="url(#gr)"/>
+    <circle cx="9" cy="38" r="1.5" fill="url(#gr)"/>
+  </g>
+  <g id="edge">
+    <path d="M60 3c4 5 4 9 0 13-4-4-4-8 0-13z" fill="url(#em)" stroke="#2a150a" stroke-width="1.4" stroke-linejoin="round"/>
+    <path d="M60 7c1.4 1.8 1.4 3.4 0 5-1.4-1.6-1.4-3.2 0-5z" fill="#ffe996"/>
+    <circle cx="48" cy="9" r="1.6" fill="url(#gr)"/>
+    <circle cx="72" cy="9" r="1.6" fill="url(#gr)"/>
+    <path d="M42 9h5M73 9h5" stroke="url(#gr)" stroke-width="1.6" stroke-linecap="round"/>
+  </g>
+</defs>
+<rect x="1.5" y="1.5" width="117" height="117" rx="16" fill="none" stroke="#120905" stroke-width="4.4"/>
+<rect x="4" y="4" width="112" height="112" rx="13.5" fill="none" stroke="url(#wg)" stroke-width="4"/>
+<rect x="9.5" y="9.5" width="101" height="101" rx="9" fill="none" stroke="#120905" stroke-width="2.4"/>
+<rect x="12.4" y="12.4" width="95.2" height="95.2" rx="7" fill="none" stroke="#ffe6ac" stroke-width="1" opacity=".55"/>
+<use href="#corner"/>
+<use href="#corner" transform="rotate(90 60 60)"/>
+<use href="#corner" transform="rotate(180 60 60)"/>
+<use href="#corner" transform="rotate(270 60 60)"/>
+<use href="#edge"/>
+<use href="#edge" transform="rotate(90 60 60)"/>
+<use href="#edge" transform="rotate(180 60 60)"/>
+<use href="#edge" transform="rotate(270 60 60)"/>
+</svg>

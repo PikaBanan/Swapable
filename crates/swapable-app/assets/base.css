@@ -1,0 +1,1250 @@
+/* Swapable — база: раскладка, компоненты и библиотека анимаций.
+   Цвета, тени, фактуры и «характер» анимаций задаёт тема: её CSS грузится после
+   базы и переопределяет токены ниже и keyframes `sw-*`. Здесь — рабочие значения
+   по умолчанию (палитра Catppuccin Mocha), чтобы приложение выглядело цельно
+   даже без темы. */
+
+/* Округлый шрифт темы (Nunito, SIL OFL 1.1 — см. assets/fonts/OFL.txt). */
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("http://swapable.fonts/nunito-cyrillic.woff2") format("woff2");
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+@font-face {
+  font-family: "Nunito";
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url("http://swapable.fonts/nunito-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+:root {
+  --accent: #fab387;
+  --on-accent: #11111b;
+  --swipe-threshold: 0.22;
+
+  --motion-fast: 140ms;
+  --motion: 260ms;
+  --motion-slow: 520ms;
+  /* Открытие пачки: крышка → подъём бустера → вылет карт; сумма = --motion-pack. */
+  --pack-lid: 300ms;
+  --pack-rise: 360ms;
+  --pack-burst: 240ms;
+  --motion-pack: 960ms;
+  --favorite-pack: 160ms;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+
+  --bg: #1e1e2e;
+  --surface: #181825;
+  --surface-high: #313244;
+  --surface-max: #45475a;
+  --line: #45475a;
+  --text: #cdd6f4;
+  --text-dim: #a6adc8;
+  --keep: #a6e3a1;
+  --delete: #f38ba8;
+  --favorite: #f9e2af;
+  --warn: #fab387;
+  --art-bg: #11111b;
+  --stamp-bg: color-mix(in srgb, var(--bg) 76%, transparent);
+
+  /* Обводки: тема включает их, задав толщину и цвет (0px — без обводок). */
+  --outline: transparent;
+  --outline-w: 0px;
+  --outline-soft: transparent;
+
+  --shadow-card: 0 16px 40px rgba(17, 17, 27, .5), 0 2px 6px rgba(17, 17, 27, .35);
+  --shadow-float: 0 28px 70px rgba(17, 17, 27, .55);
+
+  --radius: 18px;
+  --radius-sm: 12px;
+  --font: "Nunito", "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Монохромные иконки по умолчанию (маска); тема может подменить спрайты. */
+  --icon-undo: url("http://swapable.icons/undo.svg");
+  --icon-delete: url("http://swapable.icons/delete.svg");
+  --icon-close: url("http://swapable.icons/delete.svg");
+  --icon-later: url("http://swapable.icons/later.svg");
+  --icon-favorite: url("http://swapable.icons/favorite.svg");
+  --icon-keep: url("http://swapable.icons/keep.svg");
+  --icon-settings: url("http://swapable.icons/settings.svg");
+  --icon-star: url("http://swapable.icons/star.svg");
+
+  /* Глифы кнопок своей рамки окна (монохромные маски, цвет = currentColor). */
+  --icon-win-min: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 12h14' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+  --icon-win-max: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5.5' y='5.5' width='13' height='13' rx='1.8' fill='none' stroke='%23000' stroke-width='2.2'/%3E%3C/svg%3E");
+  --icon-win-restore: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8.5 8V6.5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H16' fill='none' stroke='%23000' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3Crect x='4.5' y='8.5' width='11' height='11' rx='2' fill='none' stroke='%23000' stroke-width='2.1'/%3E%3C/svg%3E");
+  --icon-win-close: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6.5 6.5l11 11M17.5 6.5l-11 11' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+
+/* Сокращённые анимации: атрибут data-motion стоит на корне #app (см. app.rs). */
+#app[data-motion="reduced"] {
+  --motion-fast: 70ms;
+  --motion: 70ms;
+  --motion-slow: 90ms;
+  --pack-lid: 30ms;
+  --pack-rise: 30ms;
+  --pack-burst: 45ms;
+  --motion-pack: 135ms;
+  --favorite-pack: 40ms;
+}
+
+* { box-sizing: border-box; }
+
+/* Полосы прокрутки — тонкие, в цветах темы, вместо белых системных. */
+* { scrollbar-width: thin; scrollbar-color: var(--surface-max) transparent; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+#app {
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+/* Тело окна под своей рамкой: та же сетка «верхняя панель / контент / низ»,
+   что была у #app раньше; экраны с grid-row: 1 / -1 растягиваются внутри него. */
+.app__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+/* Нулевая специфичность: тему никто не заставляет довольствоваться фоном по
+   умолчанию — правило в её блоке [data-theme=…] переопределит и фон, и цвет. */
+:where(#app) {
+  color: var(--text);
+  background: var(--bg);
+  font-family: var(--font);
+}
+
+/* ---------- Своя рамка окна ---------- */
+
+.titlebar {
+  flex: none;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 10px 0 18px;
+  position: relative;
+  z-index: 55;
+  background: transparent;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 13.5px;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.titlebar__brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  pointer-events: none;
+}
+.titlebar__logo {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--accent);
+  transform: rotate(45deg);
+}
+.titlebar__title {
+  font-weight: 800;
+  letter-spacing: .03em;
+  white-space: nowrap;
+}
+.wincontrols { display: flex; align-items: center; gap: 2px; }
+.winbtn {
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  width: 42px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: background var(--motion-fast), color var(--motion-fast), border-color var(--motion-fast), box-shadow var(--motion-fast), transform var(--motion-fast);
+}
+.winbtn:hover {
+  background: color-mix(in srgb, var(--surface-high) 88%, transparent);
+  color: var(--text);
+}
+.winbtn:active { background: var(--surface-max); }
+.winbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.winbtn--close:hover { background: #e5484d; color: #fff; }
+.winbtn--close:active { background: #cc3a3f; color: #fff; }
+.winbtn__glyph {
+  display: block;
+  width: 15px;
+  height: 15px;
+  background-color: currentColor;
+  -webkit-mask: var(--win-icon, none) center / contain no-repeat;
+  mask: var(--win-icon, none) center / contain no-repeat;
+}
+.winbtn__glyph--min { --win-icon: var(--icon-win-min); }
+.winbtn__glyph--max { --win-icon: var(--icon-win-max); }
+.winbtn__glyph--restore { --win-icon: var(--icon-win-restore); }
+.winbtn__glyph--close { --win-icon: var(--icon-win-close); }
+
+/* ---------- Иконки ---------- */
+
+/* Иконка по умолчанию — монохромная маска, окрашенная в currentColor.
+   Тема может переопределить .icon и подставить цветные спрайты через --icon-*. */
+.icon {
+  display: inline-block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  background-color: currentColor;
+  -webkit-mask: var(--icon, none) center / contain no-repeat;
+  mask: var(--icon, none) center / contain no-repeat;
+  vertical-align: middle;
+}
+.icon--undo { --icon: var(--icon-undo); }
+.icon--delete { --icon: var(--icon-delete); }
+.icon--close { --icon: var(--icon-close); }
+.icon--later { --icon: var(--icon-later); }
+.icon--favorite { --icon: var(--icon-favorite); }
+.icon--keep { --icon: var(--icon-keep); }
+.icon--settings { --icon: var(--icon-settings); }
+.icon--star { --icon: var(--icon-star); }
+
+/* ---------- Кнопки ---------- */
+
+.btn {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  background: var(--surface-high);
+  border-radius: 999px;
+  padding: 12px 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  transition: transform var(--motion-fast) var(--ease), background var(--motion-fast), box-shadow var(--motion-fast), opacity var(--motion-fast);
+}
+.btn:hover { background: var(--surface-max); transform: translateY(-1px); }
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .4; cursor: default; transform: none; }
+.btn:focus-visible { box-shadow: 0 0 0 3px var(--line); }
+.btn .icon { width: 20px; height: 20px; }
+.btn--primary { background: var(--accent); color: var(--on-accent); }
+.btn--primary:hover { background: color-mix(in oklch, var(--accent) 86%, white); }
+.btn--big { padding: 14px 28px; font-size: 16px; }
+.btn--icon { width: 56px; height: 56px; padding: 0; border-radius: 50%; }
+.btn--icon .icon { width: 26px; height: 26px; }
+.btn--ghost { background: transparent; color: var(--text-dim); }
+.btn--ghost:hover { background: var(--surface-high); color: var(--text); }
+/* Кнопки действий отличаются только иконкой: цвет несёт спрайт темы. */
+.btn--keep, .btn--delete, .btn--favorite, .btn--later { background: var(--surface-high); color: var(--text); }
+.btn--keep:hover, .btn--delete:hover, .btn--favorite:hover, .btn--later:hover { background: var(--surface-max); }
+
+kbd {
+  font: inherit;
+  font-size: 12px;
+  background: var(--surface-high);
+  border-radius: 6px;
+  padding: 2px 7px;
+  color: var(--text);
+}
+
+/* ---------- Верхняя панель ---------- */
+
+.topbar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 16px;
+  padding: 12px 20px 4px;
+}
+.topbar__folder { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.topbar__name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.topbar__actions { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+
+.progress { width: min(560px, 34vw); }
+.progress__bar {
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-high);
+  overflow: hidden;
+  display: flex;
+}
+.progress__keep { background: var(--keep); transition: width var(--motion) var(--ease); }
+.progress__delete { background: var(--delete); transition: width var(--motion) var(--ease); }
+.progress__text { text-align: center; font-size: 13px; color: var(--text-dim); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.progress__text b { color: var(--text); font-weight: 600; }
+
+/* ---------- Колода ---------- */
+
+.deck { position: relative; min-height: 0; }
+.deck__stack { position: absolute; inset: 0; display: grid; place-items: center; }
+
+/* Позиция карты задаётся переменными: так одна и та же анимация входа
+   заканчивается ровно там, где карта должна лежать, без рывка.
+   Смещение при перетаскивании слой жестов пишет в --drag-*: тема может
+   переопределить, как карта следует за мышью. */
+.card {
+  --rest-y: 0px;
+  --rest-s: 1;
+  --rest-o: 1;
+  --enter-y: 64px;
+  --enter-s: .86;
+  --drag-x: 0px;
+  --drag-y: 0px;
+  --drag-rot: 0deg;
+  position: absolute;
+  width: min(46vh, 430px);
+  aspect-ratio: 5 / 7;
+  border-radius: var(--radius);
+  background: var(--surface-high);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  transform: translate(var(--drag-x), calc(var(--rest-y) + var(--drag-y))) rotate(var(--drag-rot)) scale(var(--rest-s));
+  opacity: var(--rest-o);
+  transition: transform var(--motion) var(--ease), opacity var(--motion) var(--ease), box-shadow var(--motion-fast) var(--ease);
+  will-change: transform;
+}
+.card[data-dragging] { transition: none; cursor: grabbing; }
+.card--top { z-index: 3; }
+.card--1 { z-index: 2; --rest-y: 14px; --rest-s: .95; --enter-y: 78px; --enter-s: .82; }
+.card--2 { z-index: 1; --rest-y: 26px; --rest-s: .9; --rest-o: .9; --enter-y: 90px; --enter-s: .8; }
+.card--leaving { z-index: 5; pointer-events: none; cursor: default; }
+
+/* Подсветка намерения при перетаскивании: data-hint ставит слой жестов.
+   По умолчанию реагируют только штампы; тема может добавить свои эффекты. */
+
+.card__frame {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto auto;
+  gap: 10px;
+  padding: 14px 14px 12px;
+}
+.card__title { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 4px; }
+.card__art {
+  position: relative;
+  min-height: 0;
+  border-radius: calc(var(--radius) - 6px);
+  overflow: hidden;
+  background: var(--art-bg);
+  display: grid;
+  place-items: center;
+}
+.card__art img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+.card__placeholder {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 3px solid var(--surface-max);
+  border-top-color: var(--accent);
+  animation: spin 1s linear infinite;
+}
+.card__broken { color: var(--text-dim); font-size: 14px; padding: 16px; text-align: center; }
+.card__type { font-size: 12px; color: var(--text-dim); letter-spacing: .05em; text-transform: uppercase; }
+.card__text { font-size: 13px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+
+/* Вид «только фото»: кадр занимает всю ширину карты, а под ним — подпись
+   (название файла, формат/размер/дата и папка), как на подписи к снимку. */
+.deck--photo .card { width: min(72vw, 780px); height: min(74vh, 640px); aspect-ratio: auto; background: var(--surface); }
+.deck--photo .card__frame {
+  padding: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-areas: "art art" "title type" "text text";
+  column-gap: 12px;
+  row-gap: 0;
+}
+.deck--photo .card__art {
+  grid-area: art;
+  align-self: stretch;
+  justify-self: stretch;
+  border-radius: calc(var(--radius) - 2px) calc(var(--radius) - 2px) 0 0;
+}
+.deck--photo .card__title {
+  grid-area: title;
+  display: block;
+  min-width: 0;
+  padding: 10px 0 0 14px;
+}
+.deck--photo .card__type {
+  grid-area: type;
+  display: block;
+  align-self: center;
+  padding: 10px 14px 0 0;
+  white-space: nowrap;
+}
+.deck--photo .card__text {
+  grid-area: text;
+  display: block;
+  padding: 2px 14px 10px;
+}
+
+.stamp {
+  position: absolute;
+  top: 24px;
+  padding: 6px 16px;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  border: 3px solid;
+  border-radius: 10px;
+  background: var(--stamp-bg);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-fast), transform var(--motion-fast) var(--ease);
+}
+.stamp--keep { left: 20px; color: var(--keep); border-color: var(--keep); transform: scale(.82) rotate(-7deg); }
+.stamp--delete { right: 20px; color: var(--delete); border-color: var(--delete); transform: scale(.82) rotate(7deg); }
+.stamp--favorite {
+  left: 50%;
+  font-size: 17px;
+  color: var(--favorite);
+  border-color: var(--favorite);
+  transform: translateX(-50%) scale(.82) rotate(-3deg);
+}
+.stamp--later {
+  top: auto;
+  bottom: 22px;
+  left: 50%;
+  font-size: 17px;
+  color: var(--text);
+  border-color: var(--text-dim);
+  transform: translateX(-50%) scale(.82) rotate(3deg);
+}
+.card[data-hint="keep"] .stamp--keep { opacity: 1; transform: scale(1) rotate(-7deg); }
+.card[data-hint="delete"] .stamp--delete { opacity: 1; transform: scale(1) rotate(7deg); }
+.card[data-hint="favorite"] .stamp--favorite { opacity: 1; transform: translateX(-50%) scale(1) rotate(-3deg); }
+.card[data-hint="later"] .stamp--later { opacity: 1; transform: translateX(-50%) scale(1) rotate(3deg); }
+
+/* Протектор (рукав) для избранных карт. Видимостью управляют анимации темы:
+   при свайпе вверх рукав закрывает карту, при возврате — так же плавно тает. */
+.card__sleeve {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transform: scale(1.2);
+  transition: opacity var(--motion) ease-out, transform var(--motion) var(--ease);
+  background:
+    linear-gradient(115deg, rgba(255, 255, 255, .38) 0%, rgba(255, 255, 255, .08) 20%, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, .15) 80%, rgba(255, 255, 255, .34) 100%),
+    linear-gradient(180deg, color-mix(in srgb, var(--favorite) 30%, transparent), transparent 36%, transparent 68%, color-mix(in srgb, var(--favorite) 24%, transparent));
+  box-shadow:
+    inset 0 0 0 5px rgba(255, 255, 255, .42),
+    inset 0 0 0 8px rgba(0, 0, 0, .28),
+    inset 0 0 28px rgba(255, 255, 255, .2);
+}
+/* Бегущий блик по плёнке — виден, пока рукав показан. */
+.card__sleeve::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, .5) 50%, transparent 62%);
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  mix-blend-mode: screen;
+  animation: sw-sleeve-shine 1.1s ease-out infinite;
+}
+
+/* ---------- Анимации карт (тема может переопределить любую keyframes sw-*) ---------- */
+
+/* Возврат карты после отмены. */
+.card--return { animation: sw-return-right var(--motion) var(--ease) backwards; }
+.card--return-left { animation-name: sw-return-left; }
+.card--return-right { animation-name: sw-return-right; }
+.card--return-up { animation-name: sw-return-up; }
+.card--return-up .card__sleeve { opacity: 1; transform: scale(1); }
+
+/* Отложенная «позже» карта возвращается в конец колоды. */
+.deck .card--settling { animation: sw-settle var(--motion-slow) var(--ease) both; }
+
+/* Вылет карты: направление задаёт data-dir (его ставит Rust вместе с card--leaving). */
+.card--leaving[data-dir="left"] { animation: sw-leave-left var(--motion) cubic-bezier(.45, 0, .7, 1) both; }
+.card--leaving[data-dir="right"] { animation: sw-leave-right var(--motion) cubic-bezier(.45, 0, .7, 1) both; }
+.card--leaving[data-dir="down"] { animation: sw-leave-down var(--motion) cubic-bezier(.45, 0, .7, 1) both; }
+.card--leaving[data-dir="up"] { animation: sw-leave-up var(--motion) var(--favorite-pack) cubic-bezier(.3, .1, .5, 1) both; }
+.card--leaving[data-dir="up"] .card__sleeve { animation: sw-sleeve-in var(--favorite-pack) ease-out both; }
+
+@keyframes sw-leave-left {
+  from { transform: translate(var(--drag-x, 0px), calc(var(--rest-y) + var(--drag-y, 0px))) rotate(var(--drag-rot, 0deg)) scale(var(--rest-s)); opacity: var(--rest-o); }
+  to { transform: translate(calc(-75vw - 220px), -60px) rotate(-24deg) scale(1); opacity: 0; }
+}
+@keyframes sw-leave-right {
+  from { transform: translate(var(--drag-x, 0px), calc(var(--rest-y) + var(--drag-y, 0px))) rotate(var(--drag-rot, 0deg)) scale(var(--rest-s)); opacity: var(--rest-o); }
+  to { transform: translate(calc(75vw + 220px), -60px) rotate(24deg) scale(1); opacity: 0; }
+}
+@keyframes sw-leave-down {
+  from { transform: translate(var(--drag-x, 0px), calc(var(--rest-y) + var(--drag-y, 0px))) rotate(var(--drag-rot, 0deg)) scale(var(--rest-s)); opacity: var(--rest-o); }
+  to { transform: translate(0px, calc(60vh + 280px)) rotate(3deg) scale(.94); opacity: 0; }
+}
+@keyframes sw-leave-up {
+  from { transform: translate(var(--drag-x, 0px), calc(var(--rest-y) + var(--drag-y, 0px))) rotate(var(--drag-rot, 0deg)) scale(var(--rest-s)); opacity: var(--rest-o); }
+  55% { transform: translate(0px, -12vh) rotate(-2deg) scale(.98); opacity: 1; }
+  to { transform: translate(0px, calc(-85vh - 280px)) rotate(-5deg) scale(.94); opacity: 0; }
+}
+@keyframes sw-sleeve-in {
+  from { opacity: 0; transform: scale(1.2); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes sw-sleeve-shine {
+  from { background-position: 130% 0; }
+  to { background-position: -30% 0; }
+}
+@keyframes sw-return-left {
+  from { transform: translateX(-70vw) rotate(-12deg); opacity: 0; }
+  to { transform: translateY(var(--rest-y)) rotate(0deg) scale(var(--rest-s)); opacity: var(--rest-o); }
+}
+@keyframes sw-return-right {
+  from { transform: translateX(70vw) rotate(12deg); opacity: 0; }
+  to { transform: translateY(var(--rest-y)) rotate(0deg) scale(var(--rest-s)); opacity: var(--rest-o); }
+}
+@keyframes sw-return-up {
+  from { transform: translateY(-65vh) rotate(-5deg) scale(.94); opacity: 0; }
+  to { transform: translateY(var(--rest-y)) rotate(0deg) scale(var(--rest-s)); opacity: var(--rest-o); }
+}
+@keyframes sw-settle {
+  from { transform: translate(0px, calc(60vh + 240px)) rotate(3deg) scale(.94); opacity: 0; }
+  to { transform: translateY(var(--rest-y)) rotate(0deg) scale(var(--rest-s)); opacity: var(--rest-o); }
+}
+
+/* Раздача карт из только что открытой пачки. Флаг .deck--fresh снимается
+   Rust-ом, когда анимация закончилась; после этого карты просто лежат в стопке. */
+.deck--fresh .card--top { animation: sw-deal var(--motion-slow) cubic-bezier(.2, .8, .2, 1) both; }
+.deck--fresh .card--1 { animation: sw-deal var(--motion-slow) .07s cubic-bezier(.2, .8, .2, 1) both; }
+.deck--fresh .card--2 { animation: sw-deal var(--motion-slow) .14s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes sw-deal {
+  0% { transform: translateY(230px) rotate(-7deg) scale(.55); opacity: 0; }
+  55% { transform: translateY(-10px) rotate(1.5deg) scale(1.02); opacity: 1; }
+  100% { transform: translateY(var(--rest-y)) rotate(0deg) scale(var(--rest-s)); opacity: var(--rest-o); }
+}
+
+/* ---------- Нижняя панель ---------- */
+
+.controls { display: flex; justify-content: center; align-items: center; gap: 20px; padding: 10px 20px 8px; }
+.hint { text-align: center; color: var(--text-dim); font-size: 13px; padding-bottom: 14px; }
+
+/* ---------- Выбор папки ---------- */
+
+.picker { display: grid; grid-row: 1 / -1; place-items: center; padding: 24px; min-height: 0; }
+.picker__card {
+  width: min(580px, 100%);
+  max-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) + 10px);
+  padding: 40px;
+  text-align: center;
+  box-shadow: var(--shadow-float);
+  animation: rise var(--motion-slow) var(--ease) backwards;
+}
+.picker__logo {
+  font-size: 44px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  color: var(--text);
+}
+.picker__tag { color: var(--text-dim); margin: 8px 0 28px; }
+.picker__mode { display: flex; justify-content: center; margin-bottom: 24px; }
+.picker__scanning { display: grid; justify-items: center; gap: 14px; padding: 10px 0 4px; color: var(--text-dim); }
+.picker__error {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklch, var(--delete) 16%, var(--surface-high));
+  color: var(--text);
+  word-break: break-word;
+  user-select: text;
+}
+.picker__recents { margin-top: 30px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; text-align: left; }
+.picker__recent-title { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 2px; }
+.recent {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  background: var(--surface-high);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--motion-fast), transform var(--motion-fast) var(--ease);
+}
+.recent:hover { border-color: var(--line); transform: translateY(-1px); }
+.recent__body { min-width: 0; flex: 1 1 auto; overflow: hidden; }
+.recent__name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent__path { font-size: 12.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; direction: rtl; text-align: left; }
+.recent__date { color: var(--text-dim); font-size: 13px; white-space: nowrap; flex: none; }
+
+.spinner {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 3px solid var(--surface-max);
+  border-top-color: var(--accent);
+  animation: spin 1s linear infinite;
+}
+
+/* ---------- Итоги ---------- */
+
+.summary { display: grid; grid-row: 1 / -1; place-items: center; padding: 24px; min-height: 0; }
+.summary__card {
+  width: min(580px, 100%);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) + 10px);
+  padding: 36px;
+  text-align: center;
+  box-shadow: var(--shadow-float);
+  animation: rise var(--motion-slow) var(--ease) backwards;
+}
+.summary__title { font-size: 30px; font-weight: 800; margin: 0 0 6px; }
+.summary__sub { color: var(--text-dim); margin: 0; }
+.summary__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 12px; margin: 26px 0; }
+.stat { background: var(--surface-high); border-radius: var(--radius-sm); padding: 16px 10px; }
+.stat--keep { color: var(--keep); }
+.stat--favorite { color: var(--favorite); }
+.stat--delete { color: var(--delete); }
+.stat__value { font-size: 30px; font-weight: 800; line-height: 1.1; }
+.stat__label { font-size: 12.5px; color: var(--text-dim); margin-top: 4px; }
+.summary__actions { display: grid; gap: 10px; }
+.summary__target {
+  background: var(--surface-high);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  margin: 0 0 18px;
+  text-align: left;
+}
+.summary__target-title { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); margin-bottom: 4px; }
+.summary__target-path { font-size: 13.5px; word-break: break-all; user-select: text; }
+.modal__card .summary__target { margin-top: 10px; }
+
+/* ---------- Модальные окна ---------- */
+
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--art-bg) 62%, transparent);
+  backdrop-filter: blur(6px);
+  animation: fade var(--motion-fast) both;
+}
+.modal__card {
+  width: min(620px, calc(100% - 32px));
+  max-height: calc(100% - 48px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: calc(var(--radius) + 10px);
+  padding: 28px;
+  box-shadow: var(--shadow-float);
+  animation: pop var(--motion) var(--ease) both;
+}
+.modal__head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 20px; }
+.modal__title { font-size: 22px; font-weight: 800; margin: 0; }
+.modal__close { width: 40px; height: 40px; font-size: 18px; }
+.modal__actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 8px; }
+
+.field { display: grid; gap: 10px; margin-bottom: 22px; }
+.field__label { font-weight: 600; font-size: 14px; }
+.field__help { font-size: 12.5px; color: var(--text-dim); }
+.field__scale { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text-dim); font-weight: 600; }
+.field__scale-value { color: var(--text); font-weight: 800; font-variant-numeric: tabular-nums; }
+.swatches { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.swatch {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid transparent;
+  cursor: pointer;
+  transition: transform var(--motion-fast) var(--ease), border-color var(--motion-fast);
+}
+.swatch:hover { transform: scale(1.1); }
+.swatch.is-active { border-color: var(--text); }
+input[type="range"] { width: 100%; accent-color: var(--accent); }
+input[type="color"] { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; }
+input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
+input[type="color"]::-webkit-color-swatch { border: 3px solid var(--line); border-radius: 50%; }
+
+/* Переключатель-сегмент. База задаёт только раскладку и нейтральный фолбэк —
+   текстовые вкладки с подчёркиванием у активного пункта. Тема вправе оформить
+   .seg и .seg button как угодно: чипы с обводкой, табы, ярлычки и т. п. */
+.seg { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.seg button {
+  position: relative;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  padding: 8px 12px 10px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  transition: background var(--motion-fast), color var(--motion-fast), border-color var(--motion-fast), transform var(--motion-fast);
+}
+.seg button:hover { color: var(--text); }
+.seg button.is-active { color: var(--text); }
+.seg button.is-active::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 3px;
+  height: 2.5px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.seg--mode { font-size: 13px; }
+
+.report { display: grid; gap: 8px; text-align: left; margin: 0; padding: 0; list-style: none; max-height: 200px; overflow-x: hidden; overflow-y: auto; }
+.report li { color: var(--text-dim); font-size: 13px; word-break: break-all; user-select: text; }
+.report__ok { color: var(--keep); font-weight: 600; }
+.report__fail { color: var(--delete); font-weight: 600; }
+
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes rise { from { transform: translateY(18px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes pop { from { transform: translateY(16px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- Пачка: коробка с колодой фотокарт ---------- */
+
+.pack-screen {
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-columns: auto auto;
+  place-content: center;
+  align-items: center;
+  gap: 56px;
+  padding: 24px;
+  min-height: 0;
+}
+
+.pack-scene { position: relative; width: 300px; height: 390px; cursor: pointer; }
+.pack-scene.is-opening { pointer-events: none; }
+
+/* Невидимый «клок»: его анимация sw-pack-open длится столько же, сколько вся сцена
+   открытия. По её animationend слой жестов сообщает Rust, что карты можно раздавать. */
+.pack-scene__clock { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+
+/* Свечение позади коробки — вспыхивает, когда бустер раскрывается. */
+.pack-scene__glow {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  width: 360px;
+  height: 360px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(.5);
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 55%, transparent), transparent 66%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Коробка: 2,5D-сцена из слоёв. Перспектива нужна крышке, чтобы она
+   откидывалась назад вокруг задней кромки. */
+.pack-box {
+  position: absolute;
+  left: 50%;
+  bottom: 34px;
+  width: 240px;
+  height: 130px;
+  transform: translateX(-50%);
+  perspective: 760px;
+}
+
+/* Дальний борт и тёмный проём (полость) коробки. */
+.pack-box__back {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: -34px;
+  height: 58px;
+  z-index: 1;
+  border-radius: 12px 12px 4px 4px;
+  background: color-mix(in oklch, var(--accent) 16%, var(--surface-high));
+  border: var(--outline-w) solid var(--outline);
+}
+.pack-box__cavity {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: -28px;
+  height: 72px;
+  z-index: 2;
+  border-radius: 8px 8px 4px 4px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--art-bg) 74%, black) 0%, var(--art-bg) 100%);
+  box-shadow: inset 0 10px 16px rgba(0, 0, 0, .55);
+}
+
+/* Крышка на шарнире у задней кромки (transform-origin — верхний край):
+   закрыта — лежит поверх проёма, при открытии откидывается назад через rotateX
+   и остаётся поднятой. */
+.pack-box__lid {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: -36px;
+  height: 42px;
+  z-index: 6;
+  transform-origin: 50% 0%;
+  transform: rotateX(0deg);
+  border-radius: 12px 12px 8px 8px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, color-mix(in oklch, var(--accent) 32%, var(--surface-high)) 0%, color-mix(in oklch, var(--accent) 16%, var(--surface)) 100%);
+  border: var(--outline-w) solid var(--outline);
+  box-shadow: 0 3px 0 rgba(0, 0, 0, .22), inset 0 2px 0 rgba(255, 255, 255, .14);
+  backface-visibility: hidden;
+  will-change: transform;
+}
+/* Ручка-выемка на крышке. */
+.pack-box__lid::after {
+  content: "";
+  width: 46px;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .26);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .12);
+}
+
+/* «Колодец»: область, в которой живёт бустер. Снизу и по бокам обрезается
+   (clip-path), а сверху открыт — бустер может выезжать вверх. */
+.pack-box__well {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: -28px;
+  height: 158px;
+  z-index: 4;
+  clip-path: inset(-420px 0 0 0);
+  pointer-events: none;
+}
+
+/* Бустер с фотокартами. До открытия стоит в коробке (за передней стенкой),
+   при открытии выезжает из проёма вверх. */
+.pack {
+  position: absolute;
+  left: 50%;
+  top: 34px;
+  width: 150px;
+  height: 200px;
+  transform: translateX(-50%);
+  border-radius: 9px;
+  overflow: hidden;
+  display: grid;
+  grid-template-rows: 18px 1fr 18px;
+  background: linear-gradient(160deg, color-mix(in oklch, var(--accent) 78%, var(--surface-high)) 0%, color-mix(in oklch, var(--accent) 46%, var(--surface)) 46%, color-mix(in oklch, var(--accent) 24%, var(--bg)) 100%);
+  border: var(--outline-w) solid var(--outline);
+  box-shadow:
+    0 12px 24px rgba(0, 0, 0, .4),
+    0 0 0 1px rgba(255, 255, 255, .12),
+    inset 0 0 0 2px rgba(255, 255, 255, .06);
+  will-change: transform, opacity;
+}
+.pack__crimp {
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .26) 0 3px, rgba(0, 0, 0, .26) 3px 6px);
+  border-top: 1px solid rgba(0, 0, 0, .35);
+  border-bottom: 1px solid rgba(0, 0, 0, .35);
+}
+.pack__art {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1px;
+  padding: 4px 8px;
+  text-align: center;
+  background: radial-gradient(130% 75% at 50% 0%, rgba(255, 255, 255, .2), transparent 56%);
+}
+.pack__brand {
+  font-weight: 800;
+  letter-spacing: .1em;
+  font-size: 12.5px;
+  color: var(--text);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, .3);
+}
+.pack__star {
+  display: block;
+  width: 46px;
+  height: 46px;
+  margin: 2px 0;
+}
+.pack__kind {
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--text);
+  opacity: .88;
+}
+.pack__count {
+  margin-top: 4px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg) 58%, transparent);
+  color: var(--text);
+  font-size: 10.5px;
+  font-weight: 700;
+}
+
+/* Мини-карты, которые вылетают из бустера в момент раскрытия. */
+.pack__burst {
+  position: absolute;
+  left: 50%;
+  top: -200px;
+  width: 150px;
+  height: 200px;
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+}
+.pack__mini {
+  position: absolute;
+  left: 50%;
+  top: 62px;
+  width: 52px;
+  height: 74px;
+  margin-left: -26px;
+  border-radius: 8px;
+  border: var(--outline-w) solid var(--outline);
+  background: linear-gradient(160deg, var(--surface-high), var(--surface));
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .35);
+  opacity: 0;
+}
+.pack__mini::after {
+  content: "";
+  position: absolute;
+  inset: 7px;
+  border-radius: 4px;
+  border: 2px solid var(--outline-soft);
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+/* Передняя стенка коробки: закрывает нижнюю часть бустера. */
+.pack-box__front {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  border-radius: 10px 10px 20px 20px;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 2px;
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, .035) 0 6px, transparent 6px 12px),
+    linear-gradient(180deg, color-mix(in oklch, var(--accent) 30%, var(--surface-high)), color-mix(in oklch, var(--accent) 12%, var(--surface)));
+  border: var(--outline-w) solid var(--outline);
+  box-shadow:
+    inset 0 -12px 20px rgba(0, 0, 0, .25),
+    0 20px 36px rgba(0, 0, 0, .35);
+}
+.pack-box__emblem { width: 22px; height: 22px; margin-bottom: 2px; }
+.pack-box__label {
+  font-weight: 800;
+  letter-spacing: .2em;
+  font-size: 13px;
+  text-indent: .2em;
+  color: var(--text);
+}
+.pack-box__sub {
+  font-size: 9.5px;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+/* ---------- Хореография открытия ----------
+   Этапы идут строго друг за другом: крышка (--pack-lid) → подъём бустера
+   (--pack-rise) → раскрытие и вылет карт (--pack-burst). Сумма этапов равна
+   длительности «клока» --motion-pack. */
+
+.pack-scene.is-opening .pack-scene__clock { animation: sw-pack-open var(--motion-pack) linear both; }
+.pack-scene.is-opening .pack-box { animation: sw-box-bump 260ms ease-out both; }
+.pack-scene.is-opening .pack-box__lid { animation: sw-pack-lid var(--pack-lid) cubic-bezier(.3, .7, .3, 1) both; }
+.pack-scene.is-opening .pack-scene__glow { animation: sw-pack-glow var(--pack-rise) ease-out var(--pack-lid) both; }
+.pack-scene.is-opening .pack {
+  animation:
+    sw-pack-rise var(--pack-rise) cubic-bezier(.25, .8, .3, 1) var(--pack-lid) both,
+    sw-pack-burst var(--pack-burst) ease-in calc(var(--pack-lid) + var(--pack-rise)) forwards;
+}
+.pack-scene.is-opening .pack__mini--1 { animation: sw-burst-1 var(--pack-burst) ease-out calc(var(--pack-lid) + var(--pack-rise)) both; }
+.pack-scene.is-opening .pack__mini--2 { animation: sw-burst-2 var(--pack-burst) ease-out calc(var(--pack-lid) + var(--pack-rise) + 30ms) both; }
+.pack-scene.is-opening .pack__mini--3 { animation: sw-burst-3 var(--pack-burst) ease-out calc(var(--pack-lid) + var(--pack-rise) + 60ms) both; }
+
+@keyframes sw-pack-open {
+  from { opacity: 0; }
+  to { opacity: 0; }
+}
+@keyframes sw-box-bump {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  40% { transform: translateX(-50%) translateY(-3px); }
+}
+/* Крышка откидывается назад вокруг верхней (задней) кромки. Пока она в пути,
+   z-index переключается ниже бустера — и поднятая крышка остаётся позади него. */
+@keyframes sw-pack-lid {
+  0% { transform: rotateX(0deg); z-index: 6; }
+  55% { z-index: 6; }
+  56% { z-index: 3; }
+  100% { transform: rotateX(-118deg); z-index: 3; }
+}
+/* Бустер выезжает из проёма: вверх на 206 px, с лёгким доворотом и оседанием. */
+@keyframes sw-pack-rise {
+  0% { transform: translateX(-50%) translateY(0) rotate(0deg) scale(1); }
+  70% { transform: translateX(-50%) translateY(-216px) rotate(-3deg) scale(1.03); }
+  100% { transform: translateX(-50%) translateY(-206px) rotate(-2deg) scale(1); }
+}
+/* Бустер раскрывается: сжимается по бокам, «выдыхает» карты и растворяется. */
+@keyframes sw-pack-burst {
+  0% { transform: translateX(-50%) translateY(-206px) rotate(-2deg) scale(1); opacity: 1; }
+  40% { transform: translateX(-50%) translateY(-206px) rotate(0deg) scale(1.08, .9); opacity: 1; }
+  100% { transform: translateX(-50%) translateY(-206px) rotate(0deg) scale(.62, .88); opacity: 0; }
+}
+@keyframes sw-burst-1 {
+  0% { transform: translate(0, 0) rotate(0deg) scale(.6); opacity: 0; }
+  18% { opacity: 1; }
+  100% { transform: translate(-66px, -118px) rotate(-24deg) scale(1.05); opacity: 0; }
+}
+@keyframes sw-burst-2 {
+  0% { transform: translate(0, 0) rotate(0deg) scale(.6); opacity: 0; }
+  18% { opacity: 1; }
+  100% { transform: translate(4px, -156px) rotate(5deg) scale(1.1); opacity: 0; }
+}
+@keyframes sw-burst-3 {
+  0% { transform: translate(0, 0) rotate(0deg) scale(.6); opacity: 0; }
+  18% { opacity: 1; }
+  100% { transform: translate(70px, -110px) rotate(24deg) scale(1.05); opacity: 0; }
+}
+@keyframes sw-pack-glow {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(.5); }
+  60% { opacity: .72; transform: translate(-50%, -50%) scale(1.05); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.25); }
+}
+
+.pack-screen__info { display: grid; justify-items: start; gap: 10px; max-width: 340px; animation: rise var(--motion-slow) var(--ease) backwards; }
+.pack-screen__eyebrow {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.pack-screen__title { margin: 0; font-size: 40px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.pack-screen__sub { margin: 0 0 16px; color: var(--text-dim); }
+
+/* ---------- Выбор темы: выпадающий список и живое превью ---------- */
+
+.theme-picker { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap; }
+.select { position: relative; flex: 1 1 240px; min-width: 0; }
+.select__trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line);
+  background: var(--surface-high);
+  color: var(--text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color var(--motion-fast), background var(--motion-fast);
+}
+.select__trigger:hover { background: var(--surface-max); }
+.select__trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.select__value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.select__chevron {
+  flex: none;
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 6px solid currentColor;
+  opacity: .7;
+  transition: transform var(--motion-fast) var(--ease);
+}
+.select[data-open="true"] .select__chevron { transform: rotate(180deg); }
+.select__backdrop { position: fixed; inset: 0; z-index: 40; }
+.select__menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(100% + 6px);
+  z-index: 41;
+  max-height: 300px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-float);
+  animation: pop var(--motion-fast) var(--ease) both;
+}
+.select__group { display: grid; gap: 2px; padding: 4px 0; }
+.select__group + .select__group { border-top: 1px solid var(--line); margin-top: 2px; padding-top: 8px; }
+.select__group-head { display: flex; align-items: center; gap: 8px; padding: 4px 10px 2px; }
+.select__group-name { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+.select__group-desc { font-size: 11.5px; line-height: 1.3; color: var(--text-dim); padding: 0 10px 4px; }
+.badge {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--surface-max);
+  color: var(--text-dim);
+  white-space: nowrap;
+}
+.select__option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background var(--motion-fast);
+}
+.select__option:hover { background: var(--surface-high); }
+.select__option.is-active { background: color-mix(in srgb, var(--accent) 20%, var(--surface-high)); }
+.select__option .icon { width: 18px; height: 18px; }
+.select__check { opacity: .9; }
+
+/* Превью темы — обычные элементы UI в контейнере с data-theme. Оно живёт внутри
+   #app активной темы, поэтому сначала сбрасываем наследуемые токены к базовым:
+   тема превью (её блок [data-theme=…] грузится позже и имеет ту же специфичность)
+   переопределит их своими. */
+.theme-preview {
+  --accent: #fab387;
+  --on-accent: #11111b;
+  --bg: #1e1e2e;
+  --surface: #181825;
+  --surface-high: #313244;
+  --surface-max: #45475a;
+  --line: #45475a;
+  --text: #cdd6f4;
+  --text-dim: #a6adc8;
+  --keep: #a6e3a1;
+  --delete: #f38ba8;
+  --favorite: #f9e2af;
+  --warn: #fab387;
+  --art-bg: #11111b;
+  --stamp-bg: color-mix(in srgb, var(--bg) 76%, transparent);
+  --outline: transparent;
+  --outline-w: 0px;
+  --outline-soft: transparent;
+  --shadow-card: 0 16px 40px rgba(17, 17, 27, .5), 0 2px 6px rgba(17, 17, 27, .35);
+  --shadow-float: 0 28px 70px rgba(17, 17, 27, .55);
+  --radius: 18px;
+  --radius-sm: 12px;
+  --font: "Nunito", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --icon-undo: url("http://swapable.icons/undo.svg");
+  --icon-delete: url("http://swapable.icons/delete.svg");
+  --icon-close: url("http://swapable.icons/delete.svg");
+  --icon-later: url("http://swapable.icons/later.svg");
+  --icon-favorite: url("http://swapable.icons/favorite.svg");
+  --icon-keep: url("http://swapable.icons/keep.svg");
+  --icon-settings: url("http://swapable.icons/settings.svg");
+  --icon-star: url("http://swapable.icons/star.svg");
+  flex: none;
+  width: 214px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font);
+  border: 1px solid var(--line);
+  overflow: hidden;
+}
+.theme-preview__card {
+  width: 46px;
+  height: 62px;
+  padding: 4px;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 4px;
+  border-radius: 8px;
+  background: var(--surface-high);
+  border: var(--outline-w) solid var(--outline);
+  box-shadow: var(--shadow-card);
+  overflow: hidden;
+}
+.theme-preview__art {
+  border-radius: 5px;
+  background: linear-gradient(135deg, color-mix(in oklch, var(--accent) 55%, var(--art-bg)), var(--art-bg));
+  border: 2px solid var(--outline-soft);
+}
+.theme-preview__row { display: flex; align-items: center; gap: 3px; }
+.theme-preview .icon { width: 12px; height: 12px; }
+.theme-preview__ui { display: grid; gap: 4px; justify-items: start; min-width: 0; width: 100%; }
+.theme-preview .btn.theme-preview__btn { padding: 3px 8px; font-size: 9.5px; border-radius: 7px; pointer-events: none; }
+.theme-preview .btn.theme-preview__icon { width: 22px; height: 22px; padding: 0; border-radius: 6px; box-shadow: none; }
+.theme-preview .btn.theme-preview__icon .icon { width: 13px; height: 13px; }
+.theme-preview .progress__bar { width: 100%; height: 8px; padding: 0; border: 0; box-shadow: none; }
+.theme-preview .progress__text { display: none; }
+
+/* Компактные размеры превью в настройках: селекторы специфичнее правил темы,
+   поэтому «взрослые» отступы и высоты темы миниатюру не раздувают. */
+.theme-picker .theme-preview .progress__bar { height: 8px; padding: 0; }
+.theme-picker .theme-preview .btn.theme-preview__icon { width: 22px; height: 22px; border-radius: 6px; box-shadow: none; }
+.theme-picker .theme-preview .btn.theme-preview__btn { padding: 3px 8px; font-size: 9.5px; border-radius: 7px; }
+.theme-picker .theme-preview .btn.theme-preview__icon .icon { width: 13px; height: 13px; }

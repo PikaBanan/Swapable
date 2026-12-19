@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+<defs>
+  <linearGradient id="blue" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#c8ecff"/><stop offset="0.5" stop-color="#5aa4e6"/><stop offset="1" stop-color="#2a62a0"/>
+  </linearGradient>
+  <linearGradient id="green" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#dff7b4"/><stop offset="0.5" stop-color="#7ad07c"/><stop offset="1" stop-color="#3c8a4c"/>
+  </linearGradient>
+  <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#fff4b0"/><stop offset="0.5" stop-color="#ffd24d"/><stop offset="1" stop-color="#cf931f"/>
+  </linearGradient>
+  <linearGradient id="red" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffc2c2"/><stop offset="0.5" stop-color="#ff6b6b"/><stop offset="1" stop-color="#c23a3a"/>
+  </linearGradient>
+  <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#eef8ff"/><stop offset="0.5" stop-color="#9cc2de"/><stop offset="1" stop-color="#4f7da6"/>
+  </linearGradient>
+  <linearGradient id="cream" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fffdf0"/><stop offset="1" stop-color="#ecd9ae"/>
+  </linearGradient>
+</defs>
+
+<polygon points="16.00,3.20 19.76,11.42 28.74,12.46 22.09,18.58 23.88,27.44 16.00,23.00 8.12,27.44 9.91,18.58 3.26,12.46 12.24,11.42" fill="#10263c" stroke="#10263c" stroke-width="3.4" stroke-linejoin="round"/>
+<polygon points="16.00,4.60 19.06,12.39 27.41,12.89 20.95,18.21 23.05,26.31 16.00,21.80 8.95,26.31 11.05,18.21 4.59,12.89 12.94,12.39" fill="url(#gold)"/>
+<polygon points="15.40,9.40 16.99,13.42 21.30,13.68 17.97,16.43 19.04,20.62 15.40,18.30 11.76,20.62 12.83,16.43 9.50,13.68 13.81,13.42" fill="#fff8cc" opacity=".6"/>
+</svg>

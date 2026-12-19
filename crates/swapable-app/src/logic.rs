@@ -1,0 +1,434 @@
+//! Действия пользователя: выбор папки, решения по картам, отмена, применение.
+//! Здесь сходятся сигналы интерфейса и ядро.
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use dioxus::prelude::*;
+
+use crate::state::{ApplyState, GestureEvent, Leaving, OpenFolder, Returning, ScanState, Screen, State, Ui, PACK_SIZE};
+use swapable_core::{Action, ApplyEvent, Direction, ScanEvent, ScanResult, Session, Settings, WorkMode};
+
+/// Открывает системный диалог выбора папки в отдельном потоке.
+pub fn pick_folder(ui: Ui) {
+    let tx = ui.picker.tx().clone();
+    let start = ui.settings.read().last_folder.clone();
+    std::thread::spawn(move || {
+        let mut dialog = rfd::FileDialog::new();
+        if let Some(dir) = start.filter(|d| PathBuf::from(d).is_dir()) {
+            dialog = dialog.set_directory(dir);
+        }
+        let choice = dialog.pick_folder();
+        let _ = tx.unbounded_send(choice);
+    });
+}
+
+// ---- Скан ------------------------------------------------------------------
+
+pub fn open_folder(mut state: State, root: PathBuf, scan_tx: UnboundedSender<ScanEvent>) {
+    state.settings_open.set(false);
+    state.scan.set(ScanState { running: true, found: 0, error: None });
+    state.screen.set(Screen::Picker);
+    state.engine.scan(root, Arc::new(move |event| {
+        let _ = scan_tx.unbounded_send(event);
+    }));
+}
+
+pub fn on_scan_event(mut state: State, event: ScanEvent) {
+    match event {
+        ScanEvent::Progress(found) => {
+            state.scan.write().found = found;
+        }
+        ScanEvent::Failed(message) => {
+            log::error!("сканирование не удалось: {message}");
+            state.scan.set(ScanState { error: Some(message), ..ScanState::default() });
+        }
+        ScanEvent::Done(result) => finish_scan(state, result),
+    }
+}
+
+fn finish_scan(mut state: State, result: ScanResult) {
+    let session = Session::new(result.items, result.decisions);
+    let (total, decided) = (session.total(), session.total() - session.remaining());
+    let remaining = session.remaining();
+    let last_folder = result.root.to_string_lossy().into_owned();
+
+    state.thumbs.write().clear();
+    state.broken.write().clear();
+    state.requested.write().clear();
+    state.leaving.write().clear();
+    state.returning.set(None);
+    state.pack.write().clear();
+    state.fresh_pack.set(0);
+    state.settling.set(None);
+    state.folder.set(Some(OpenFolder { id: result.folder_id, root: result.root }));
+    log::info!("папка открыта: {total} файлов, решено {decided}, осталось {remaining}");
+    state.session.set(Some(session));
+    state.scan.set(ScanState::default());
+    state.recent.set(state.engine.recent_folders());
+
+    let mut settings = state.settings.read().clone();
+    if settings.last_folder.as_deref() != Some(last_folder.as_str()) {
+        settings.last_folder = Some(last_folder);
+        state.settings.set(settings.clone());
+        if let Err(e) = state.engine.save_settings(&settings) {
+            log::warn!("не удалось сохранить настройки: {e}");
+        }
+    }
+
+    // Если остались неразобранные карты — начинаем с закрытой пачки.
+    state.screen.set(if remaining == 0 { Screen::Summary } else { Screen::Pack });
+}
+
+// ---- Пачки ------------------------------------------------------------------
+
+/// Просит слой жестов проиграть открытие пачки. Когда анимация доиграет,
+/// из WebView придёт событие `packOpened`.
+pub fn open_pack(ui: Ui) {
+    if *ui.screen.read() != Screen::Pack {
+        return;
+    }
+    spawn(async move {
+        let _ = document::eval("window.__swapable && window.__swapable.openPack()").await;
+    });
+}
+
+/// Пачка открыта: берём до `PACK_SIZE` следующих карт очереди и раздаём их.
+pub fn pack_opened(mut state: State) {
+    if *state.screen.read() != Screen::Pack {
+        return;
+    }
+    let ids: Vec<i64> = state
+        .session
+        .read()
+        .as_ref()
+        .map(|s| s.next(PACK_SIZE).into_iter().map(|item| item.id).collect())
+        .unwrap_or_default();
+    if ids.is_empty() {
+        // Открывать нечего (все карты уже решены) — сразу к итогам.
+        state.screen.set(Screen::Summary);
+        return;
+    }
+    log::info!("открыта пачка: {} карт", ids.len());
+    state.pack.set(ids);
+    state.settling.set(None);
+    state.screen.set(Screen::Deck);
+    deal_cards(state);
+}
+
+/// Включает анимацию раздачи карт из пачки и снимает флаг, когда она закончилась.
+fn deal_cards(mut state: State) {
+    let token = { *state.fresh_pack.read() + 1 };
+    state.fresh_pack.set(token);
+    let wait = if state.settings.read().reduce_motion { 280 } else { 850 };
+    // spawn_forever, а не spawn: раздача запускается и из обработчиков экранов, которые
+    // тут же размонтируются («Сбросить черновик» на итогах). Обычная задача компонента
+    // отменилась бы вместе с ним, и флаг .deck--fresh завис бы навсегда — карта перестала
+    // бы двигаться, потому что её transform держит анимация sw-deal с fill: both.
+    dioxus::core::spawn_forever(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(wait)).await;
+        let still = { *state.fresh_pack.read() == token };
+        if still {
+            state.fresh_pack.set(0);
+        }
+    });
+}
+
+/// Заказывает миниатюры для ближайших карт колоды.
+pub fn request_thumbs(mut state: State) {
+    let Some(folder) = state.folder.read().clone() else { return };
+    let wanted = state.session.read().as_ref().map(|s| s.next(6)).unwrap_or_default();
+
+    let thumbs = state.thumbs.read();
+    let broken = state.broken.read();
+    let mut requested = state.requested.write();
+    for item in wanted {
+        if !thumbs.contains_key(&item.id) && !broken.contains(&item.id) && requested.insert(item.id) {
+            state.engine.request_thumb(&folder.root, &item);
+        }
+    }
+}
+
+// ---- Решения ---------------------------------------------------------------
+
+pub fn on_gesture(mut state: State, event: GestureEvent) {
+    match event {
+        GestureEvent::Swipe { dir, id } => match Direction::parse(&dir) {
+            Some(dir) => match dir.action() {
+                Some(action) => swipe(state, action, id, dir),
+                None => later(state, id),
+            },
+            None => log::warn!("неизвестное направление свайпа: {dir}"),
+        },
+        GestureEvent::Gone { id } => {
+            // Отложенная карта не удаляется из колоды, а возвращается в её конец:
+            // помечаем её «подсаживающейся», чтобы тема проиграла анимацию возврата в стопку.
+            let mut was_later = false;
+            state.leaving.write().retain(|card| {
+                if card.id == id {
+                    was_later = card.dir == Direction::Down;
+                }
+                card.id != id
+            });
+            if was_later {
+                state.settling.set(Some(id));
+            }
+            if state.leaving.read().is_empty() {
+                maybe_finish(state);
+            }
+        }
+        GestureEvent::Returned { id } => {
+            state.returning.write().take_if(|card| card.id == id);
+            state.settling.write().take_if(|card| *card == id);
+        }
+        GestureEvent::PackOpened => pack_opened(state),
+        GestureEvent::ThemeError { message } => log::warn!("theme.js: {message}"),
+    }
+}
+
+fn swipe(mut state: State, action: Action, id: i64, dir: Direction) {
+    let Some(folder) = state.folder.read().clone() else { return };
+    {
+        let Ok(mut session) = state.session.try_write() else { return };
+        let Some(session) = (&mut *session).as_mut() else { return };
+        // Реагируем только на верхнюю карту: события от уже улетевших карточек игнорируются.
+        if session.top().map(|card| card.id) != Some(id) || !session.decide(id, action) {
+            return;
+        }
+    }
+
+    if let Err(e) = state.engine.record(folder.id, id, action) {
+        log::error!("не удалось сохранить решение: {e}");
+    }
+    state.leaving.write().push(Leaving { id, dir });
+}
+
+/// «Позже»: верхняя карта уходит в конец очереди. Решение не записывается.
+fn later(mut state: State, id: i64) {
+    {
+        let Ok(mut session) = state.session.try_write() else { return };
+        let Some(session) = (&mut *session).as_mut() else { return };
+        if session.top().map(|card| card.id) != Some(id) || !session.later(id) {
+            return;
+        }
+    }
+    state.leaving.write().push(Leaving { id, dir: Direction::Down });
+}
+
+/// Переключает экран, когда последняя карта пачки долетела: либо следующая
+/// закрытая пачка, либо итоги, если карты в папке закончились.
+fn maybe_finish(mut state: State) {
+    if *state.screen.read() != Screen::Deck || !state.leaving.read().is_empty() {
+        return;
+    }
+    let Some(session) = state.session.read().clone() else { return };
+    if session.remaining() == 0 {
+        state.screen.set(Screen::Summary);
+        return;
+    }
+    let pack = state.pack.read().clone();
+    let pack_left = pack.iter().any(|id| !session.is_decided(*id));
+    if !pack_left {
+        state.screen.set(Screen::Pack);
+    }
+}
+
+pub fn undo(mut state: State) {
+    let Some(folder) = state.folder.read().clone() else { return };
+    let undone = {
+        let Ok(mut session) = state.session.try_write() else { return };
+        let Some(session) = (&mut *session).as_mut() else { return };
+        session.undo()
+    };
+    let Some((item, action)) = undone else { return };
+
+    if let Err(e) = state.engine.undo(folder.id, item.id) {
+        log::error!("не удалось отменить решение: {e}");
+    }
+    // Если карта ещё улетает, она тут же возвращается на место.
+    state.leaving.write().retain(|card| card.id != item.id);
+    // Отменённая карта могла быть из прошлой пачки — возвращаем её в текущую,
+    // чтобы она показалась наверху колоды.
+    {
+        let mut pack = state.pack.write();
+        if !pack.contains(&item.id) {
+            pack.insert(0, item.id);
+        }
+    }
+    state.returning.set(Some(Returning { id: item.id, dir: Direction::of_action(action) }));
+    state.settling.set(None);
+
+    // С итогов или с экрана пачки отмена возвращает прямо в колоду.
+    let back_to_deck = matches!(*state.screen.read(), Screen::Summary | Screen::Pack);
+    if back_to_deck {
+        state.screen.set(Screen::Deck);
+    }
+    state.fresh_pack.set(0);
+}
+
+/// Сбрасывает весь черновик: все карты возвращаются в колоду первой пачкой.
+pub fn clear_draft(mut state: State) {
+    let Some(folder) = state.folder.read().clone() else { return };
+    let ids: Vec<i64> = {
+        let Ok(mut session) = state.session.try_write() else { return };
+        let Some(session) = (&mut *session).as_mut() else { return };
+        session.clear();
+        session.next(PACK_SIZE).into_iter().map(|item| item.id).collect()
+    };
+    state.leaving.write().clear();
+    state.returning.set(None);
+    state.settling.set(None);
+    state.pack.set(ids);
+    if let Err(e) = state.engine.clear_draft(folder.id) {
+        log::error!("не удалось сбросить черновик: {e}");
+    }
+    state.screen.set(Screen::Deck);
+    // Колода собирается заново — раздаём карты первой пачки с анимацией.
+    deal_cards(state);
+}
+
+// ---- Применение ------------------------------------------------------------
+
+pub fn start_apply(mut state: State, apply_tx: UnboundedSender<ApplyEvent>) {
+    let (Some(folder), Some(session)) = (state.folder.read().clone(), state.session.read().clone()) else {
+        return;
+    };
+    let delete = session.items_with(Action::Delete);
+    // В режиме «Отбор» сохранённые карты (в том числе избранные) копируются в «Лучшее».
+    let copy = if state.settings.read().mode == WorkMode::Select {
+        let mut items = session.items_with(Action::Keep);
+        items.extend(session.items_with(Action::Favorite));
+        items
+    } else {
+        Vec::new()
+    };
+    let total = delete.len() + copy.len();
+    if total == 0 {
+        finish_without_delete(state);
+        return;
+    }
+    log::info!("применение: скопировать {}, удалить {}", copy.len(), delete.len());
+    state.apply.set(ApplyState::Running { done: 0, total });
+    state.engine.apply(folder.id, folder.root, delete, copy, Arc::new(move |event| {
+        let _ = apply_tx.unbounded_send(event);
+    }));
+}
+
+/// Применять нечего (ни копий, ни удалений) — просто закрыть папку и забыть черновик.
+pub fn finish_without_delete(state: State) {
+    if let Some(folder) = state.folder.read().clone()
+        && let Err(e) = state.engine.clear_draft(folder.id)
+    {
+        log::error!("не удалось очистить черновик: {e}");
+    }
+    close_folder(state);
+}
+
+pub fn on_apply_event(mut state: State, event: ApplyEvent) {
+    match event {
+        ApplyEvent::Progress { done, total } => state.apply.set(ApplyState::Running { done, total }),
+        ApplyEvent::Done(report) => state.apply.set(ApplyState::Done(report)),
+        ApplyEvent::Failed(message) => {
+            log::error!("удаление не удалось: {message}");
+            state.apply.set(ApplyState::Failed(message));
+        }
+    }
+}
+
+pub fn close_folder(mut state: State) {
+    state.apply.set(ApplyState::Idle);
+    state.session.set(None);
+    state.folder.set(None);
+    state.leaving.write().clear();
+    state.returning.set(None);
+    state.pack.write().clear();
+    state.fresh_pack.set(0);
+    state.settling.set(None);
+    state.thumbs.write().clear();
+    state.broken.write().clear();
+    state.requested.write().clear();
+    state.recent.set(state.engine.recent_folders());
+    state.screen.set(Screen::Picker);
+}
+
+// ---- Клавиатура и настройки ------------------------------------------------
+
+pub fn on_key(mut ui: Ui, event: Event<KeyboardData>) {
+    use dioxus::html::input_data::keyboard_types::Code;
+
+    let code = event.data().code();
+    let ctrl = event.data().modifiers().ctrl();
+    let undo_key = (code == Code::KeyZ && ctrl) || code == Code::Backspace;
+
+    if *ui.settings_open.read() {
+        if code == Code::Escape {
+            ui.settings_open.set(false);
+        }
+        return;
+    }
+
+    let screen = *ui.screen.read();
+    let on_pack = screen == Screen::Pack;
+    let on_deck = screen == Screen::Deck;
+
+    // На экране пачки «Пробел» или «Enter» открывают её.
+    if on_pack && matches!(code, Code::Space | Code::Enter | Code::NumpadEnter) {
+        event.prevent_default();
+        open_pack(ui);
+        return;
+    }
+
+    let to_right = matches!(code, Code::ArrowRight | Code::KeyD);
+    let to_left = matches!(code, Code::ArrowLeft | Code::KeyA);
+    let to_up = matches!(code, Code::ArrowUp | Code::KeyW);
+    let to_down = matches!(code, Code::ArrowDown | Code::KeyS);
+    if on_deck && (to_right || to_left || to_up || to_down) {
+        event.prevent_default();
+        let dir = if to_right {
+            Direction::Right
+        } else if to_left {
+            Direction::Left
+        } else if to_up {
+            Direction::Up
+        } else {
+            Direction::Down
+        };
+        fling(dir);
+    } else if undo_key && screen != Screen::Picker {
+        event.prevent_default();
+        undo(ui.state);
+    }
+}
+
+/// Просит слой жестов улететь верхнюю карту в сторону `dir`.
+pub fn fling(dir: Direction) {
+    let dir = dir.as_str();
+    spawn(async move {
+        let _ = document::eval(&format!("window.__swapable && window.__swapable.fling('{dir}')")).await;
+    });
+}
+
+/// Открывает папку пользовательских тем в проводнике (создаёт её, если ещё нет).
+pub fn open_themes_dir() {
+    let dir = swapable_core::paths::themes_dir();
+    if let Err(e) = std::fs::create_dir_all(&dir) {
+        log::warn!("не удалось создать папку тем {}: {e}", dir.display());
+        return;
+    }
+    #[cfg(target_os = "windows")]
+    if let Err(e) = std::process::Command::new("explorer").arg(&dir).spawn() {
+        log::warn!("не удалось открыть папку тем {}: {e}", dir.display());
+    }
+    #[cfg(not(target_os = "windows"))]
+    let _ = &dir;
+}
+
+/// Меняет одну настройку и сохраняет её в базе.
+pub fn update_settings(mut state: State, change: impl FnOnce(&mut Settings)) {
+    let mut settings = state.settings.read().clone();
+    change(&mut settings);
+    state.settings.set(settings.clone());
+    if let Err(e) = state.engine.save_settings(&settings) {
+        log::warn!("не удалось сохранить настройки: {e}");
+    }
+}

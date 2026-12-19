@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+<defs>
+  <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#ffe9a8"/><stop offset="0.5" stop-color="#e8ae48"/><stop offset="1" stop-color="#9c6420"/>
+  </linearGradient>
+  <linearGradient id="e" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#ffe07a"/><stop offset="0.45" stop-color="#ff9832"/><stop offset="1" stop-color="#c9381c"/>
+  </linearGradient>
+  <linearGradient id="n" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#d8f0a4"/><stop offset="0.5" stop-color="#8fc85e"/><stop offset="1" stop-color="#4a7f2e"/>
+  </linearGradient>
+  <linearGradient id="c" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fff6de"/><stop offset="1" stop-color="#d9bf92"/>
+  </linearGradient>
+  <linearGradient id="wg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#ffe19a"/><stop offset="0.42" stop-color="#d99a44"/><stop offset="0.8" stop-color="#9a5f28"/><stop offset="1" stop-color="#6e401c"/>
+  </linearGradient>
+</defs>
+
+<polygon points="16.00,3.20 19.76,11.42 28.74,12.46 22.09,18.58 23.88,27.44 16.00,23.00 8.12,27.44 9.91,18.58 3.26,12.46 12.24,11.42" fill="#1a0c06" stroke="#1a0c06" stroke-width="3.4" stroke-linejoin="round"/>
+<polygon points="16.00,4.60 19.06,12.39 27.41,12.89 20.95,18.21 23.05,26.31 16.00,21.80 8.95,26.31 11.05,18.21 4.59,12.89 12.94,12.39" fill="url(#g)"/>
+<polygon points="15.40,9.40 16.99,13.42 21.30,13.68 17.97,16.43 19.04,20.62 15.40,18.30 11.76,20.62 12.83,16.43 9.50,13.68 13.81,13.42" fill="#fff0b0" opacity=".55"/>
+</svg>

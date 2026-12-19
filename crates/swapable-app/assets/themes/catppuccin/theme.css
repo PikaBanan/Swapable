@@ -1,0 +1,371 @@
+/* Тема Catppuccin · уютная пастель.
+   Четыре флейвора: Mocha (по умолчанию), Frappé, Macchiato, Latte.
+   Философия: фон — base/mantle/crust, панели — surface, цвета палитры — только
+   акценты (иконки, штампы, прогресс, CTA). Толстые тёплые обводки, крупные
+   радиусы, плоские заливки, мягкая тень-подложка — без неона и свечений. */
+
+/* ---------- Флейворы ---------- */
+
+[data-theme="catppuccin-mocha"] {
+  --bg: #1e1e2e;           /* base */
+  --surface: #181825;      /* mantle */
+  --surface-high: #313244; /* surface0 */
+  --surface-max: #45475a;  /* surface1 */
+  --line: #45475a;         /* surface1 */
+  --text: #cdd6f4;         /* text */
+  --text-dim: #a6adc8;     /* subtext0 */
+  --keep: #a6e3a1;         /* green */
+  --delete: #f38ba8;       /* red */
+  --favorite: #f9e2af;     /* yellow */
+  --warn: #fab387;         /* peach */
+  --art-bg: #11111b;       /* crust */
+  --outline: #7b625f;      /* тёплый какао-контур */
+  --shadow-card: 0 14px 30px rgba(0, 0, 0, .42);
+  --shadow-float: 0 26px 60px rgba(0, 0, 0, .5);
+}
+
+[data-theme="catppuccin-macchiato"] {
+  --bg: #24273a;           /* base */
+  --surface: #1e2030;      /* mantle */
+  --surface-high: #363a4f; /* surface0 */
+  --surface-max: #494d64;  /* surface1 */
+  --line: #494d64;
+  --text: #cad3f5;
+  --text-dim: #a5adcb;
+  --keep: #a6da95;
+  --delete: #ed8796;
+  --favorite: #eed49f;
+  --warn: #f5a97f;
+  --art-bg: #181926;       /* crust */
+  --outline: #856b6d;
+  --shadow-card: 0 14px 30px rgba(0, 0, 0, .4);
+  --shadow-float: 0 26px 60px rgba(0, 0, 0, .46);
+}
+
+[data-theme="catppuccin-frappe"] {
+  --bg: #303446;           /* base */
+  --surface: #292c3c;      /* mantle */
+  --surface-high: #414559; /* surface0 */
+  --surface-max: #51576d;  /* surface1 */
+  --line: #51576d;
+  --text: #c6d0f5;
+  --text-dim: #a5adce;
+  --keep: #a6d189;
+  --delete: #e78284;
+  --favorite: #e5c890;
+  --warn: #ef9f76;
+  --art-bg: #232634;       /* crust */
+  --outline: #8a6f6a;
+  --shadow-card: 0 14px 30px rgba(0, 0, 0, .36);
+  --shadow-float: 0 26px 60px rgba(0, 0, 0, .42);
+}
+
+/* Тёплый кремовый Latte: поверхности сдвинуты к бумажным оттенкам,
+   чтобы интерфейс звучал так же уютно, как тёмные флейворы. */
+[data-theme="catppuccin-latte"] {
+  --bg: #f0e9dc;
+  --surface: #faf5ea;
+  --surface-high: #fdf9f1;
+  --surface-max: #e8dfcd;
+  --line: #d8cdbb;
+  --text: #4c4f69;         /* text */
+  --text-dim: #6c6f85;     /* subtext0 */
+  --keep: #40a02b;         /* green */
+  --delete: #d20f39;       /* red */
+  --favorite: #df8e1d;     /* yellow */
+  --warn: #fe640b;         /* peach */
+  --art-bg: #e7decd;
+  --outline: #6b5444;      /* тёмно-коричневая обводка */
+  --shadow-card: 0 12px 26px rgba(107, 84, 68, .18);
+  --shadow-float: 0 24px 54px rgba(107, 84, 68, .24);
+}
+
+/* ---------- Общее для всех флейворов ---------- */
+
+[data-theme^="catppuccin"] {
+  /* Целое значение: дробные толщины рамок Chromium округляет вниз. */
+  --outline-w: 3px;
+  --outline-soft: color-mix(in srgb, var(--outline) 58%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 26%, var(--surface-high));
+  --font: "Nunito", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --radius: 22px;
+  --radius-sm: 14px;
+  --stamp-bg: var(--surface-high);
+  background: var(--bg);
+
+  /* Спрайт-иконки-стикеры: толстая обводка и пастельная заливка. */
+  --icon-undo: url("http://swapable.themes/catppuccin/icons/undo.svg");
+  --icon-delete: url("http://swapable.themes/catppuccin/icons/delete.svg");
+  --icon-close: url("http://swapable.themes/catppuccin/icons/delete.svg");
+  --icon-later: url("http://swapable.themes/catppuccin/icons/later.svg");
+  --icon-favorite: url("http://swapable.themes/catppuccin/icons/favorite.svg");
+  --icon-keep: url("http://swapable.themes/catppuccin/icons/keep.svg");
+  --icon-settings: url("http://swapable.themes/catppuccin/icons/settings.svg");
+  --icon-star: url("http://swapable.themes/catppuccin/icons/star.svg");
+}
+
+/* Оформление активной темы. @scope ограничивает правила поддеревом с data-theme
+   и останавливается на превью других тем (.theme-preview[data-theme]), поэтому
+   стили одной темы не протекают в живые превью галереи. */
+@scope ([data-theme^="catppuccin"]) to (.theme-preview[data-theme]) {
+  /* Модалки: в тёмных флейворах — тёмная подложка, в Latte — тёплая полупрозрачная. */
+  .modal { background: rgba(17, 17, 27, .58); }
+  :scope[data-theme="catppuccin-latte"] .modal { background: rgba(107, 84, 68, .32); }
+
+  .icon {
+    background-color: transparent;
+    -webkit-mask: none;
+    mask: none;
+    background-image: var(--icon, none);
+    background-position: center;
+    background-size: contain;
+    background-repeat: no-repeat;
+  }
+
+
+
+
+  /* ---------- Кнопки: пастельная плашка, толстая обводка, «пухлая» тень ---------- */
+
+  .btn {
+    border: var(--outline-w) solid var(--outline);
+    border-radius: 16px;
+    background: var(--surface-high);
+    color: var(--text);
+    font-weight: 800;
+    box-shadow: 0 3px 0 var(--outline);
+    transition: transform var(--motion-fast) var(--ease), background var(--motion-fast), box-shadow var(--motion-fast), opacity var(--motion-fast);
+  }
+  .btn:hover { background: var(--surface-max); transform: translateY(-1px); }
+  .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--outline); }
+  .btn:disabled { opacity: .45; box-shadow: none; transform: none; }
+  .btn:focus-visible {
+    box-shadow: 0 3px 0 var(--outline), 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  .btn--primary { background: var(--accent); color: var(--on-accent); }
+  .btn--primary:hover { background: color-mix(in oklab, var(--accent) 88%, white); }
+  .btn--big { padding: 15px 30px; font-size: 17px; }
+  .btn--icon { width: 56px; height: 56px; padding: 0; border-radius: 16px; }
+  .btn--icon .icon { width: 30px; height: 30px; }
+  .btn--ghost { background: var(--surface-high); color: var(--text); padding: 9px 15px; font-size: 13.5px; }
+  .btn--ghost:hover { background: var(--surface-max); }
+  .modal__close { width: 42px; height: 42px; border-radius: 14px; }
+  .modal__close .icon { width: 18px; height: 18px; }
+
+  /* ---------- Переключатели: отдельные чипы с обводкой (не «пилюля в пилюле») ---------- */
+
+  .seg { gap: 8px; }
+  .seg button {
+    border: var(--outline-w) solid var(--outline-soft);
+    background: var(--surface-high);
+    color: var(--text-dim);
+    border-radius: 13px;
+    padding: 7px 14px;
+    font-weight: 800;
+    box-shadow: 0 2px 0 var(--outline-soft);
+  }
+  .seg button:hover { color: var(--text); background: var(--surface-max); }
+  .seg button:active { transform: translateY(1px); box-shadow: none; }
+  .seg button.is-active {
+    border-color: var(--outline);
+    background: var(--accent-soft);
+    color: var(--text);
+    box-shadow: 0 2px 0 var(--outline);
+  }
+  .seg button.is-active::after { display: none; }
+  .seg--mode button { padding: 6px 12px; font-size: 13px; border-radius: 12px; }
+
+  /* ---------- Карта ---------- */
+
+  .card {
+    border: var(--outline-w) solid var(--outline);
+    box-shadow: var(--shadow-card);
+  }
+  .card__frame { padding: 16px 16px 14px; gap: 11px; }
+  .card__title { font-weight: 800; font-size: 16px; }
+  .card__art {
+    border: 2px solid var(--outline-soft);
+    border-radius: calc(var(--radius) - 8px);
+  }
+  .card__type { font-weight: 700; letter-spacing: .04em; }
+  .card__text { font-weight: 600; }
+
+  /* «Скотч» в углу карточки — маленькая уютная деталь. */
+  .card::before {
+    content: "";
+    position: absolute;
+    top: 12px;
+    right: -27px;
+    width: 94px;
+    height: 17px;
+    background: color-mix(in srgb, var(--accent) 52%, var(--surface-high));
+    transform: rotate(36deg);
+    opacity: .9;
+    z-index: 2;
+    pointer-events: none;
+  }
+  .deck--photo .card::before { display: none; }
+  .deck--photo .card__art { border: 0; }
+
+  /* Штампы-наклейки: без свечения, с обводкой и «пухлой» тенью. */
+  .stamp {
+    border: var(--outline-w) solid var(--outline);
+    border-radius: 13px;
+    background: var(--surface-high);
+    font-weight: 800;
+    letter-spacing: .03em;
+    box-shadow: 0 3px 0 var(--outline);
+  }
+
+  /* Протектор избранного — пастельная плёнка в акценте темы. */
+  .card__sleeve {
+    background:
+      linear-gradient(115deg, rgba(255, 255, 255, .32) 0%, rgba(255, 255, 255, .08) 20%, rgba(255, 255, 255, 0) 38%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, .14) 80%, rgba(255, 255, 255, .28) 100%),
+      linear-gradient(180deg, color-mix(in srgb, var(--accent) 36%, transparent), transparent 38%, transparent 68%, color-mix(in srgb, var(--accent) 28%, transparent));
+    box-shadow:
+      inset 0 0 0 5px color-mix(in srgb, var(--outline) 62%, transparent),
+      inset 0 0 0 8px rgba(255, 255, 255, .2);
+  }
+  .card__sleeve::after { display: none; }
+
+  /* ---------- Прогресс ---------- */
+
+  .progress__bar {
+    height: 16px;
+    padding: 2px;
+    gap: 2px;
+    border: var(--outline-w) solid var(--outline);
+    background: var(--surface-high);
+    box-shadow: 0 2px 0 var(--outline-soft);
+  }
+  .progress__keep { border-radius: 999px; }
+  .progress__delete { border-radius: 999px; }
+  .progress__text { font-weight: 700; }
+
+  /* ---------- Панели, списки, итоги ---------- */
+
+  .picker__card,
+  .summary__card,
+  .modal__card {
+    border: var(--outline-w) solid var(--outline);
+    border-radius: 30px;
+    box-shadow: var(--shadow-float);
+  }
+  .picker__logo { color: var(--accent); font-weight: 900; letter-spacing: -.01em; }
+  .picker__tag,
+  .summary__sub { font-weight: 600; }
+  .recent {
+    border: var(--outline-w) solid var(--outline-soft);
+    border-radius: 16px;
+    background: var(--surface-high);
+  }
+  .recent:hover { border-color: var(--outline); transform: translateY(-1px); }
+  .stat {
+    border: var(--outline-w) solid var(--outline-soft);
+    border-radius: 16px;
+  }
+  .stat__value { font-weight: 900; }
+  .summary__target { border: 2px solid var(--outline-soft); border-radius: 16px; }
+  .summary__title,
+  .modal__title,
+  .pack-screen__title { font-weight: 900; }
+  .hint { font-weight: 600; }
+
+  /* ---------- Поля и настройки ---------- */
+
+  .field__label { font-weight: 800; }
+  .swatch { border: 2.5px solid var(--outline-soft); border-radius: 50%; }
+  .swatch:hover { transform: scale(1.12); }
+  .swatch.is-active {
+    border-color: var(--outline);
+    box-shadow: 0 0 0 2px var(--surface), 0 0 0 4.5px var(--outline);
+  }
+  input[type="color"]::-webkit-color-swatch { border: 2.5px solid var(--outline-soft); border-radius: 50%; }
+
+  /* ---------- Пачка ---------- */
+
+  .pack-box__front {
+    background:
+      repeating-linear-gradient(135deg, rgba(255, 255, 255, .05) 0 6px, transparent 6px 12px),
+      linear-gradient(180deg, color-mix(in srgb, var(--accent) 24%, var(--surface-high)), var(--surface-high));
+    box-shadow: 0 4px 0 var(--outline), var(--shadow-float);
+  }
+  .pack-box__back {
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface-high));
+  }
+  .pack-box__lid {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 42%, var(--surface-high)), color-mix(in srgb, var(--accent) 22%, var(--surface-high)));
+    box-shadow: 0 3px 0 rgba(0, 0, 0, .3), inset 0 2px 0 rgba(255, 255, 255, .1);
+  }
+  .pack {
+    background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 62%, var(--surface-high)) 0%, color-mix(in srgb, var(--accent) 34%, var(--surface)) 50%, color-mix(in srgb, var(--accent) 18%, var(--bg)) 100%);
+    box-shadow: 0 10px 20px rgba(0, 0, 0, .32), inset 0 0 0 2px rgba(255, 255, 255, .08);
+  }
+  .pack__brand { font-weight: 900; }
+  .pack__count { font-weight: 800; }
+  .pack__mini::after {
+    border-color: color-mix(in srgb, var(--outline) 55%, transparent);
+    background: var(--accent-soft);
+  }
+  .pack-screen__eyebrow { color: var(--text-dim); font-weight: 800; }
+
+  /* Ползунок — толстая пилюля с обводкой, как прогресс-бар на референсах. */
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 32px;
+    background: transparent;
+    cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 16px;
+    border-radius: 999px;
+    border: var(--outline-w) solid var(--outline);
+    background: color-mix(in srgb, var(--accent) 42%, var(--surface-high));
+    box-shadow: 0 2px 0 var(--outline-soft);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 26px;
+    height: 26px;
+    margin-top: -7.5px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: var(--outline-w) solid var(--outline);
+    box-shadow: 0 2px 0 var(--outline);
+  }
+
+  /* ---------- Своя рамка окна: лёгкий заголовок и кнопки-пилюли ---------- */
+
+  .titlebar { height: 42px; padding: 0 12px 0 18px; }
+  .titlebar__logo {
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+    border: var(--outline-w) solid var(--outline);
+    background: var(--accent);
+    box-shadow: 2px 2px 0 var(--outline-soft);
+    transform: rotate(45deg);
+  }
+  .titlebar__title { font-weight: 800; letter-spacing: .02em; }
+  .wincontrols { gap: 6px; }
+  .winbtn {
+    width: 38px;
+    height: 30px;
+    border-radius: 11px;
+    border: var(--outline-w) solid transparent;
+    color: var(--text-dim);
+    font-weight: 800;
+  }
+  .winbtn:hover {
+    background: var(--surface-high);
+    border-color: var(--outline);
+    color: var(--text);
+    box-shadow: 0 2px 0 var(--outline);
+    transform: translateY(-1px);
+  }
+  .winbtn:active { transform: translateY(1px); box-shadow: none; background: var(--surface-max); }
+  .winbtn--close:hover { background: #d84a5c; border-color: var(--outline); color: #fff; }
+  .winbtn--close:active { background: #bd3c4d; color: #fff; }
+}

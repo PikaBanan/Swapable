@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120">
+<defs>
+  <linearGradient id="fg" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#fff4b0"/><stop offset="0.48" stop-color="#ffd24d"/><stop offset="0.82" stop-color="#d4982a"/><stop offset="1" stop-color="#9c6a1c"/>
+  </linearGradient>
+  <linearGradient id="bl" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#b8e6ff"/><stop offset="1" stop-color="#2f6fb0"/>
+  </linearGradient>
+  <linearGradient id="lv" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#c8f09a"/><stop offset="1" stop-color="#4a9a55"/>
+  </linearGradient>
+  <g id="corner">
+    <path d="M13 36C13 21 21 13 36 13" fill="none" stroke="url(#fg)" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M18 29C19 23 22 20 28 18" fill="none" stroke="url(#fg)" stroke-width="1.6" stroke-linecap="round"/>
+    <path d="M25 16c5-1 9 2 10 6-3 3-8 3-11 0 2-1 2-4 1-6z" fill="url(#lv)" stroke="#10263c" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M27 20c2-1 4-1 6 0" fill="none" stroke="#2f6b3c" stroke-width="1"/>
+    <path d="M16 25c-1-5 2-9 6-10 3 3 3 8 0 11-1-2-4-2-6-1z" fill="url(#lv)" stroke="#10263c" stroke-width="1.2" stroke-linejoin="round"/>
+    <path d="M26 19 31 26 26 33 21 26z" fill="url(#bl)" stroke="#10263c" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M26 21.6 28.4 26 26 30.4 23.6 26z" fill="#d8f2ff" opacity=".7"/>
+    <circle cx="13" cy="13" r="2.3" fill="url(#fg)" stroke="#10263c" stroke-width="1"/>
+    <circle cx="38" cy="9" r="1.5" fill="url(#fg)"/>
+    <circle cx="9" cy="38" r="1.5" fill="url(#fg)"/>
+  </g>
+  <g id="edge">
+    <circle cx="60" cy="9" r="6" fill="url(#fg)" stroke="#10263c" stroke-width="1.6"/>
+    <polygon points="60.00,4.80 61.06,7.54 63.99,7.70 61.71,9.56 62.47,12.40 60.00,10.80 57.53,12.40 58.29,9.56 56.01,7.70 58.94,7.54" fill="#fdf6d8"/>
+    <circle cx="47" cy="9" r="1.6" fill="url(#fg)"/>
+    <circle cx="73" cy="9" r="1.6" fill="url(#fg)"/>
+    <path d="M41 9h4M75 9h4" stroke="url(#fg)" stroke-width="1.6" stroke-linecap="round"/>
+  </g>
+</defs>
+<rect x="1.5" y="1.5" width="117" height="117" rx="17" fill="none" stroke="#10263c" stroke-width="4.4"/>
+<rect x="4" y="4" width="112" height="112" rx="14.5" fill="none" stroke="url(#fg)" stroke-width="4"/>
+<rect x="9.5" y="9.5" width="101" height="101" rx="10" fill="none" stroke="#10263c" stroke-width="2.2"/>
+<rect x="12.4" y="12.4" width="95.2" height="95.2" rx="7.5" fill="none" stroke="#fff6c8" stroke-width="1" opacity=".6"/>
+<use href="#corner"/>
+<use href="#corner" transform="rotate(90 60 60)"/>
+<use href="#corner" transform="rotate(180 60 60)"/>
+<use href="#corner" transform="rotate(270 60 60)"/>
+<use href="#edge"/>
+<use href="#edge" transform="rotate(90 60 60)"/>
+<use href="#edge" transform="rotate(180 60 60)"/>
+<use href="#edge" transform="rotate(270 60 60)"/>
+</svg>

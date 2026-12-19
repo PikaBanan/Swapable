@@ -1,0 +1,27 @@
+# Манифест темы Swapable.
+# Один стиль (id) может иметь несколько вариантов — например, флейворов палитры.
+# Ключ темы в настройках и в атрибуте data-theme: "<id>-<вариант>".
+
+id = "catppuccin"
+name = "Catppuccin"
+author = "Swapable"
+version = "1.0"
+description = "Уютная пастель: мягкие поверхности, тёплые обводки, спрайты-стикеры. Четыре флейвора Catppuccin."
+css = "theme.css"
+js = "theme.js"
+
+[[variants]]
+id = "mocha"
+name = "Mocha"
+
+[[variants]]
+id = "macchiato"
+name = "Macchiato"
+
+[[variants]]
+id = "frappe"
+name = "Frappé"
+
+[[variants]]
+id = "latte"
+name = "Latte"
