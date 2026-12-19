@@ -12,6 +12,8 @@ pub mod session;
 pub mod settings;
 pub mod store;
 pub mod thumbs;
+#[cfg(target_os = "windows")]
+pub mod wic;
 
 pub use engine::{ApplyEvent, Engine, ScanEvent, ScanResult};
 pub use error::{Error, Result};

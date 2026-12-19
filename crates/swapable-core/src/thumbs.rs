@@ -1,7 +1,7 @@
 //! Миниатюры: генерация, кэш на диске и пул рабочих потоков.
 
 use std::fs::File;
-use std::io::{BufReader, BufWriter, Write};
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::{Arc, Mutex};
@@ -134,17 +134,53 @@ fn limits() -> Limits {
     limits
 }
 
-/// Декодирует изображение, учитывает поворот из EXIF и записывает JPEG в `dst`.
-pub fn generate(src: &Path, dst: &Path) -> Result<(u32, u32), String> {
-    let started = Instant::now();
-    let file = File::open(src).map_err(|e| format!("не удалось открыть: {e}"))?;
-    let reader = ImageReader::new(BufReader::new(file))
+/// Декодирует файл: сначала встроенные декодеры `image` (JPEG, PNG, WebP, GIF,
+/// BMP, TIFF, TGA, QOI, HDR, EXR, DDS, PNM…), а если формат им не по зубам —
+/// системный WIC (HEIC/HEIF, AVIF, RAW и прочие кодеки Windows).
+fn decode(src: &Path) -> Result<DynamicImage, String> {
+    match decode_builtin(src) {
+        Ok(image) => Ok(apply_orientation(src, image)),
+        Err(builtin) => {
+            #[cfg(target_os = "windows")]
+            {
+                match crate::wic::decode(src, EDGE) {
+                    // WIC сам применяет поворот из контейнера HEIF/AVIF (irot/imir),
+                    // поэтому EXIF-ориентацию для таких файлов второй раз не крутим.
+                    Ok(image) if is_isobmff(src) => Ok(image),
+                    Ok(image) => Ok(apply_orientation(src, image)),
+                    Err(wic) => Err(format!("{builtin}; WIC: {wic}")),
+                }
+            }
+            #[cfg(not(target_os = "windows"))]
+            Err(builtin)
+        }
+    }
+}
+
+fn decode_builtin(src: &Path) -> Result<DynamicImage, String> {
+    let reader = ImageReader::open(src)
+        .map_err(|e| format!("не удалось открыть: {e}"))?
         .with_guessed_format()
         .map_err(|e| format!("не удалось определить формат: {e}"))?;
     let mut decoder = reader.into_decoder().map_err(|e| format!("не удалось прочитать: {e}"))?;
     decoder.set_limits(limits()).map_err(|e| format!("слишком большой файл: {e}"))?;
-    let image = DynamicImage::from_decoder(decoder).map_err(|e| format!("не удалось декодировать: {e}"))?;
-    let image = apply_orientation(src, image);
+    DynamicImage::from_decoder(decoder).map_err(|e| format!("не удалось декодировать: {e}"))
+}
+
+/// ISO BMFF-контейнер (`ftyp`): HEIC/HEIF, AVIF, CR3 и т. п.
+fn is_isobmff(src: &Path) -> bool {
+    use std::io::Read;
+    let mut head = [0u8; 12];
+    File::open(src)
+        .and_then(|mut f| f.read_exact(&mut head))
+        .is_ok()
+        && &head[4..8] == b"ftyp"
+}
+
+/// Декодирует изображение, учитывает поворот из EXIF и записывает JPEG в `dst`.
+pub fn generate(src: &Path, dst: &Path) -> Result<(u32, u32), String> {
+    let started = Instant::now();
+    let image = decode(src)?;
     let (width, height) = (image.width(), image.height());
 
     let thumb = image.thumbnail(EDGE, EDGE).to_rgb8();
@@ -243,5 +279,51 @@ mod tests {
         let src = dir.path().join("broken.jpg");
         std::fs::write(&src, b"not an image").unwrap();
         assert!(generate(&src, &dir.path().join("out.jpg")).is_err());
+    }
+
+    #[test]
+    fn generate_handles_wide_format_set() {
+        let dir = tempfile::tempdir().unwrap();
+        // 240×160: ICO умеет хранить только картинки до 256 px по стороне.
+        let rgb = image::RgbImage::from_fn(240, 160, |x, y| image::Rgb([(x % 256) as u8, (y % 256) as u8, 140]));
+        let hdr = image::Rgb32FImage::from_fn(64, 40, |x, y| {
+            image::Rgb([x as f32 / 64.0, y as f32 / 40.0, 0.5])
+        });
+
+        let cases: Vec<(&str, &str)> = vec![
+            ("a.tiff", "tiff"),
+            ("b.tga", "tga"),
+            ("c.ico", "ico"),
+            ("d.ppm", "pnm"),
+            ("e.qoi", "qoi"),
+            ("f.webp", "webp"),
+            ("g.gif", "gif"),
+            ("h.bmp", "bmp"),
+            ("i.hdr", "hdr"),
+            ("j.exr", "exr"),
+        ];
+        for (name, _) in &cases {
+            if name.ends_with(".ico") {
+                // ICO с PNG-содержимым требует RGBA.
+                image::RgbaImage::from_fn(64, 64, |x, y| image::Rgba([x as u8, y as u8, 200, 255]))
+                    .save(dir.path().join(name))
+                    .unwrap();
+            } else if name.ends_with(".hdr") || name.ends_with(".exr") {
+                // HDR и OpenEXR хранят float-пиксели.
+                hdr.save(dir.path().join(name)).unwrap();
+            } else {
+                DynamicImage::ImageRgb8(rgb.clone()).save(dir.path().join(name)).unwrap();
+            }
+        }
+
+        for (name, kind) in cases {
+            let src = dir.path().join(name);
+            let dst = dir.path().join(format!("out-{kind}.jpg"));
+            let result = generate(&src, &dst);
+            assert!(result.is_ok(), "{name}: {result:?}");
+            let saved = image::open(&dst).unwrap();
+            assert!(saved.width() <= EDGE && saved.height() <= EDGE, "{name}");
+            assert!(dst.is_file(), "{name}");
+        }
     }
 }

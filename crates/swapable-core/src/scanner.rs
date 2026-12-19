@@ -10,7 +10,39 @@ use ignore::{DirEntry, WalkBuilder, WalkState};
 use crate::error::{Error, Result};
 use crate::model::days_from_civil;
 
-pub const IMAGE_EXTENSIONS: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "bmp"];
+/// Расширения, которые считаются фотографиями. Список широкий: обычные растровые
+/// форматы декодирует `image`, а HEIC/HEIF, AVIF, RAW и прочее добирает системный
+/// WIC (см. `thumbs::decode`), поэтому сюда входят и они.
+pub const IMAGE_EXTENSIONS: &[&str] = &[
+    // JPEG и его варианты
+    "jpg", "jpeg", "jpe", "jfif", "jfi",
+    // PNG, GIF, BMP, значки
+    "png", "apng", "gif", "bmp", "dib", "ico",
+    // WebP и современные контейнеры
+    "webp", "avif", "heic", "heif", "hif", "jxl", "jp2", "j2k", "j2c", "jpx", "jpf",
+    // TIFF
+    "tif", "tiff",
+    // Прочие растровые
+    "tga", "dds", "hdr", "exr", "qoi", "pnm", "pbm", "pgm", "ppm", "pam", "pfm", "ff",
+    // RAW с камер
+    "dng", "cr2", "cr3", "crw", "nef", "nrw", "arw", "srf", "sr2", "raf", "orf", "rw2",
+    "raw", "pef", "srw", "x3f", "3fr", "fff", "mef", "mos", "mrw", "erf", "kdc", "dcr",
+    "rwl", "iiq", "cap",
+];
+
+/// Бывает ли в таком контейнере EXIF с датой съёмки. Для остальных форматов
+/// (PNG, GIF, BMP…) лишний раз файл не читаем — датой будет время изменения.
+fn reads_exif(ext: &str) -> bool {
+    matches!(
+        ext,
+        "jpg" | "jpeg" | "jpe" | "jfif" | "jfi"
+            | "tif" | "tiff"
+            | "heic" | "heif" | "hif" | "avif"
+            | "dng" | "cr2" | "cr3" | "crw" | "nef" | "nrw" | "arw" | "srf" | "sr2" | "raf"
+            | "orf" | "rw2" | "raw" | "pef" | "srw" | "x3f" | "3fr" | "fff" | "mef" | "mos"
+            | "mrw" | "erf" | "kdc" | "dcr" | "rwl" | "iiq" | "cap"
+    )
+}
 
 #[derive(Debug, Clone)]
 pub struct ScannedFile {
@@ -82,11 +114,7 @@ fn inspect(root: &Path, path: &Path) -> Option<ScannedFile> {
     }
     let mtime = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_secs() as i64;
     let rel = path.strip_prefix(root).ok()?.to_string_lossy().into_owned();
-    let date = if matches!(ext.as_str(), "jpg" | "jpeg") {
-        exif_date(path).unwrap_or(mtime)
-    } else {
-        mtime
-    };
+    let date = if reads_exif(&ext) { exif_date(path).unwrap_or(mtime) } else { mtime };
     Some(ScannedFile {
         rel,
         mtime,
@@ -97,18 +125,47 @@ fn inspect(root: &Path, path: &Path) -> Option<ScannedFile> {
 
 /// Дата съёмки из EXIF (unix-время, UTC).
 fn exif_date(path: &Path) -> Option<i64> {
+    use std::io::{BufRead, Read};
     let file = std::fs::File::open(path).ok()?;
     let mut reader = std::io::BufReader::new(file);
-    let exif = exif::Reader::new()
-        .read_from_container(&mut reader)
-        .ok()?;
-    let field = exif
-        .get_field(exif::Tag::DateTimeOriginal, exif::In::PRIMARY)
-        .or_else(|| exif.get_field(exif::Tag::DateTimeDigitized, exif::In::PRIMARY))?;
-    let exif::Value::Ascii(values) = &field.value else {
-        return None;
+    let is_tiff = reader
+        .fill_buf()
+        .map(|b| b.starts_with(b"II*\0") || b.starts_with(b"MM\0*"))
+        .unwrap_or(false);
+    let exif = if is_tiff {
+        // TIFF и RAW на его основе: EXIF лежит в начале, поэтому у 50-мегабайтного
+        // RAW читаем только префикс, а целиком — лишь если в префиксе не разобралось.
+        const PREFIX: u64 = 16 << 20;
+        let mut buf = Vec::new();
+        (&mut reader).take(PREFIX).read_to_end(&mut buf).ok()?;
+        match exif::Reader::new().read_raw(buf.clone()) {
+            Ok(exif) => exif,
+            Err(_) => {
+                reader.read_to_end(&mut buf).ok()?;
+                exif::Reader::new().read_raw(buf).ok()?
+            }
+        }
+    } else {
+        exif::Reader::new().read_from_container(&mut reader).ok()?
     };
-    parse_exif_datetime(std::str::from_utf8(values.first()?).ok()?)
+
+    // Ищем по номерам тегов: PIL и часть камер кладут DateTimeOriginal прямо
+    // в IFD0 TIFF, где крейт не опознаёт тег как DateTimeOriginal.
+    // 0x9003 — дата съёмки, 0x9004 — оцифровки, 0x0132 — изменения файла.
+    for number in [0x9003u16, 0x9004, 0x0132] {
+        for field in exif.fields() {
+            if field.tag.number() != number {
+                continue;
+            }
+            let exif::Value::Ascii(values) = &field.value else { continue };
+            let Some(raw) = values.first() else { continue };
+            let Ok(text) = std::str::from_utf8(raw) else { continue };
+            if let Some(date) = parse_exif_datetime(text) {
+                return Some(date);
+            }
+        }
+    }
+    None
 }
 
 /// Разбирает `2024:03:12 10:11:12`.
@@ -161,6 +218,46 @@ mod tests {
         assert_eq!(names, ["a.png", "b.jpg", "sub\\c.webp"]);
         assert_eq!(seen.get(), 3);
         assert!(files.iter().all(|f| f.size == 1));
+    }
+
+    #[test]
+    fn tiff_date_original_in_ifd0_is_read() {
+        // Минимальный TIFF: DateTimeOriginal лежит прямо в IFD0 (так пишет PIL).
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("dated.tif");
+        let text = b"2023:05:17 12:34:56\0";
+        let mut tiff = Vec::new();
+        tiff.extend_from_slice(b"II*\0");
+        tiff.extend_from_slice(&8u32.to_le_bytes());
+        tiff.extend_from_slice(&1u16.to_le_bytes());
+        tiff.extend_from_slice(&0x9003u16.to_le_bytes());
+        tiff.extend_from_slice(&2u16.to_le_bytes());
+        tiff.extend_from_slice(&(text.len() as u32).to_le_bytes());
+        tiff.extend_from_slice(&26u32.to_le_bytes());
+        tiff.extend_from_slice(&0u32.to_le_bytes());
+        tiff.extend_from_slice(text);
+        std::fs::write(&path, tiff).unwrap();
+
+        let files = scan(dir.path(), &|_| {}).unwrap();
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].date, 1_684_326_896);
+    }
+
+    #[test]
+    fn scan_accepts_wide_format_set() {
+        let dir = tempfile::tempdir().unwrap();
+        let expected = ["a.heic", "b.heif", "c.avif", "d.tiff", "e.dng", "f.cr3", "g.jxl", "h.tga", "i.qoi"];
+        for name in expected {
+            write(&dir.path().join(name), b"x");
+        }
+        write(&dir.path().join("notes.txt"), b"x");
+
+        let files = scan(dir.path(), &|_| {}).unwrap();
+        let names: Vec<&str> = files.iter().map(|f| f.rel.as_str()).collect();
+        assert_eq!(names.len(), expected.len());
+        for name in expected {
+            assert!(names.contains(&name), "{name} пропал при сканировании");
+        }
     }
 
     #[test]
