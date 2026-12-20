@@ -21,7 +21,7 @@ trash = { version = "5", default-features = false, features = ["coinit_apartment
 # WIC (Windows Imaging Component) — системный декодер для HEIC/HEIF, AVIF, RAW
 # и других форматов, которые умеет открывать сама Windows.
 [target.'cfg(target_os = "windows")'.dependencies]
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Imaging", "Win32_System_Com"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Imaging", "Win32_Storage_FileSystem", "Win32_System_Com"] }
 
 [dev-dependencies]
 tempfile = "3"

@@ -92,14 +92,29 @@ impl Session {
         true
     }
 
-    /// «Позже»: верхняя карта уходит в конец очереди и вернётся, когда
-    /// остальные будут разобраны. Решения не записывает.
-    pub fn later(&mut self, id: i64) -> bool {
+    /// «Позже»: верхняя карта уходит в конец текущей пачки `pack` и вернётся,
+    /// когда остальные карты пачки будут разобраны. Решения не записывает.
+    /// Нельзя переносить её в самый конец очереди: там уже стоят карты
+    /// следующих пачек, и колода (она показывает только открытую пачку) застрянет
+    /// на отложенной карте, которую нельзя выбрать — верхом очереди будет чужая.
+    pub fn later(&mut self, id: i64, pack: &[i64]) -> bool {
         if self.queue.front() != Some(&id) {
             return false;
         }
-        if self.queue.len() > 1 {
-            self.queue.rotate_left(1);
+        let end = self.queue.iter().take_while(|card| pack.contains(*card)).count();
+        match end {
+            // Карта вне переданной пачки — ведём себя как раньше, в конец очереди.
+            0 => {
+                if self.queue.len() > 1 {
+                    self.queue.rotate_left(1);
+                }
+            }
+            // Единственная оставшаяся карта пачки остаётся наверху.
+            1 => {}
+            _ => {
+                self.queue.pop_front();
+                self.queue.insert(end - 1, id);
+            }
         }
         true
     }
@@ -226,11 +241,11 @@ mod tests {
     #[test]
     fn later_moves_the_card_to_the_back() {
         let mut s = session();
-        assert!(s.later(1));
+        assert!(s.later(1, &[1, 2, 3]));
         assert_eq!(ids(&s.next(3)), [2, 3, 1], "отложенная карта возвращается после остальных");
         assert_eq!(s.remaining(), 3, "отложенная карта не решена");
         assert_eq!(s.history_len(), 0);
-        assert!(!s.later(1), "отложить можно только верхнюю карту");
+        assert!(!s.later(1, &[1, 2, 3]), "отложить можно только верхнюю карту");
 
         // Разбираем остальные — отложенная снова оказывается наверху.
         assert!(s.decide(2, Action::Keep));
@@ -244,15 +259,51 @@ mod tests {
     #[test]
     fn later_on_the_last_card_keeps_it_on_top() {
         let mut s = Session::new(vec![item(1, 10)], vec![]);
-        assert!(s.later(1));
+        assert!(s.later(1, &[1]));
         assert_eq!(s.top().unwrap().id, 1);
         assert_eq!(s.remaining(), 1);
     }
 
     #[test]
+    fn later_stays_inside_the_current_pack() {
+        let mut s = Session::new((1..=15).map(|id| item(id, id as u64)).collect(), vec![]);
+        let pack: Vec<i64> = s.next(12).into_iter().map(|i| i.id).collect();
+        assert_eq!(pack, (1..=12).collect::<Vec<_>>());
+
+        assert!(s.later(1, &pack));
+        // Отложенная карта в конце пачки, но до карт следующей пачки.
+        let expected: Vec<i64> = (2..=12).chain([1]).chain(13..=15).collect();
+        assert_eq!(ids(&s.next(15)), expected);
+
+        // Разбираем остальную пачку: отложенная карта остаётся верхом,
+        // а не запирает колоду за картой из следующей пачки (13).
+        for id in 2..=12 {
+            assert!(s.decide(id, Action::Keep));
+        }
+        assert_eq!(s.top().unwrap().id, 1);
+        assert!(s.decide(1, Action::Favorite));
+        assert_eq!(s.remaining(), 3);
+        assert_eq!(s.top().unwrap().id, 13);
+        assert_eq!(s.history_len(), 12);
+    }
+
+    #[test]
+    fn later_on_the_last_card_of_a_pack_does_not_jump_over_next_pack() {
+        let mut s = Session::new((1..=15).map(|id| item(id, id as u64)).collect(), vec![]);
+        let pack: Vec<i64> = s.next(12).into_iter().map(|i| i.id).collect();
+        for id in 1..=11 {
+            assert!(s.decide(id, Action::Keep));
+        }
+        // В пачке осталась только карта 12; за ней в очереди уже идут 13..15.
+        assert!(s.later(12, &pack));
+        assert_eq!(s.top().unwrap().id, 12);
+        assert_eq!(ids(&s.next(4)), [12, 13, 14, 15]);
+    }
+
+    #[test]
     fn undo_after_later_puts_the_card_back_on_top() {
         let mut s = session();
-        s.later(1); // 2, 3, 1
+        s.later(1, &[1, 2, 3]); // 2, 3, 1
         s.decide(2, Action::Keep); // 3, 1
         assert_eq!(s.top().unwrap().id, 3);
         let (item, action) = s.undo().unwrap();
@@ -290,10 +341,10 @@ mod tests {
         assert!(s.decide(2, Action::Keep));
         assert_eq!(ids(&s.next_where(3, |id| pack.contains(&id))), [4]);
         assert_eq!(s.top().unwrap().id, 3);
-        assert!(!s.later(4), "отложить можно только верхнюю карту");
+        assert!(!s.later(4, &[2, 4]), "отложить можно только верхнюю карту");
 
         // Отложили 3 — она ушла в конец очереди, а верхом стала карта пачки 4.
-        assert!(s.later(3));
+        assert!(s.later(3, &[2, 4]));
         assert_eq!(s.top().unwrap().id, 4);
         assert_eq!(ids(&s.next_where(3, |id| pack.contains(&id))), [4]);
         assert_eq!(ids(&s.next(5)), [4, 5, 3]);

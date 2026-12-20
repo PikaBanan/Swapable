@@ -11,7 +11,7 @@ use crate::logic;
 use crate::state::{ApplyState, ChromeEvent, GestureEvent, Screen, State, Ui};
 use crate::themes::ThemeRegistry;
 use crate::ui::{DeckScreen, PackScreen, PickerScreen, SettingsModal, SummaryScreen};
-use swapable_core::{ApplyEvent, Engine, ScanEvent, Settings, ThumbEvent};
+use swapable_core::{ApplyEvent, ClearEvent, Engine, ScanEvent, Settings, ThumbEvent};
 
 const GESTURE_JS: &str = include_str!("../assets/gesture.js");
 /// Своя рамка окна: перетаскивание за заголовок и двойной клик по нему.
@@ -48,6 +48,7 @@ pub fn app() -> Element {
         fresh_pack: use_signal(|| 0u64),
         scan: use_signal(Default::default),
         apply: use_signal(ApplyState::default),
+        clear_thumbs: use_signal(Default::default),
         recent: use_signal(Vec::new),
     };
 
@@ -62,6 +63,12 @@ pub fn app() -> Element {
     let apply_events = use_coroutine(move |mut rx: UnboundedReceiver<ApplyEvent>| async move {
         while let Some(event) = rx.next().await {
             logic::on_apply_event(state, event);
+        }
+    });
+
+    let clear_events = use_coroutine(move |mut rx: UnboundedReceiver<ClearEvent>| async move {
+        while let Some(event) = rx.next().await {
+            logic::on_clear_event(state, event);
         }
     });
 
@@ -151,13 +158,20 @@ pub fn app() -> Element {
     // Миниатюры: пул потоков ядра пересылает результаты в корутину.
     let thumbs = use_coroutine(move |mut rx: UnboundedReceiver<ThumbEvent>| async move {
         while let Some(event) = rx.next().await {
+            let current_epoch = state.settings.read().thumb_epoch;
             match event {
-                ThumbEvent::Ready { id, url } => {
-                    state.thumbs.write().insert(id, url);
+                ThumbEvent::Ready { id, epoch, url } => {
+                    // Результаты старого поколения пришли уже после смены места
+                    // или очистки — их место заняли новые запросы.
+                    if epoch == current_epoch {
+                        state.thumbs.write().insert(id, url);
+                    }
                 }
-                ThumbEvent::Failed { id, message } => {
-                    state.broken.write().insert(id);
-                    log::warn!("миниатюра {id}: {message}");
+                ThumbEvent::Failed { id, epoch, message } => {
+                    if epoch == current_epoch {
+                        state.broken.write().insert(id);
+                        log::warn!("миниатюра {id}: {message}");
+                    }
                 }
             }
         }
@@ -233,7 +247,7 @@ pub fn app() -> Element {
         });
     });
 
-    let ui = Ui { state, picker, scan_events, apply_events };
+    let ui = Ui { state, picker, scan_events, apply_events, clear_events };
     use_context_provider(|| ui);
 
     let screen = *state.screen.read();

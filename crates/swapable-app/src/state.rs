@@ -8,7 +8,7 @@ use dioxus::prelude::*;
 use serde::Deserialize;
 
 use swapable_core::apply::ApplyReport;
-use swapable_core::{ApplyEvent, Direction, Engine, FolderRow, ScanEvent, Session, Settings};
+use swapable_core::{ApplyEvent, ClearEvent, ClearReport, Direction, Engine, FolderRow, ScanEvent, Session, Settings};
 
 use crate::themes::ThemeRegistry;
 
@@ -45,6 +45,21 @@ pub enum ApplyState {
 impl Default for ApplyState {
     fn default() -> Self {
         ApplyState::Idle
+    }
+}
+
+/// Состояние фоновой очистки всех превью.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ClearThumbsState {
+    Idle,
+    Running,
+    Done(ClearReport),
+    Failed(String),
+}
+
+impl Default for ClearThumbsState {
+    fn default() -> Self {
+        ClearThumbsState::Idle
     }
 }
 
@@ -98,6 +113,7 @@ pub struct State {
     pub fresh_pack: Signal<u64>,
     pub scan: Signal<ScanState>,
     pub apply: Signal<ApplyState>,
+    pub clear_thumbs: Signal<ClearThumbsState>,
     pub recent: Signal<Vec<FolderRow>>,
 }
 
@@ -108,6 +124,7 @@ pub struct Ui {
     pub picker: Coroutine<Option<PathBuf>>,
     pub scan_events: Coroutine<ScanEvent>,
     pub apply_events: Coroutine<ApplyEvent>,
+    pub clear_events: Coroutine<ClearEvent>,
 }
 
 impl std::ops::Deref for Ui {

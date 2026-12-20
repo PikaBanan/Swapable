@@ -111,6 +111,34 @@ impl Store {
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
+    /// Все известные папки в детерминированном порядке (по id).
+    pub fn all_folders(&self) -> Result<Vec<FolderRow>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT id, path, last_opened FROM folders ORDER BY id ASC")?;
+        let rows = stmt.query_map([], |r| {
+            Ok(FolderRow {
+                id: r.get(0)?,
+                path: PathBuf::from(r.get::<_, String>(1)?),
+                last_opened: r.get(2)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    /// Путь папки по id или `None`, если записи нет.
+    pub fn folder_path(&self, id: i64) -> Result<Option<PathBuf>> {
+        Ok(self
+            .conn
+            .query_row(
+                "SELECT path FROM folders WHERE id = ?1",
+                params![id],
+                |r| r.get::<_, String>(0),
+            )
+            .optional()?
+            .map(PathBuf::from))
+    }
+
     // ---- Файлы -------------------------------------------------------------
 
     /// Сверяет индекс папки с содержимым диска и возвращает элементы в порядке `files`.
@@ -331,6 +359,25 @@ mod tests {
         store.set_setting("x", "1").unwrap();
         store.set_setting("x", "2").unwrap();
         assert_eq!(store.get_setting("x").unwrap().as_deref(), Some("2"));
+    }
+
+    #[test]
+    fn all_folders_returns_every_folder() {
+        let (_dir, store) = open();
+        for i in 0..9 {
+            store.get_or_create_folder(Path::new(&format!("C:/f{i}"))).unwrap();
+        }
+        let all = store.all_folders().unwrap();
+        assert_eq!(all.len(), 9);
+        assert_eq!(all.iter().map(|f| f.path.to_string_lossy().into_owned()).collect::<Vec<_>>(), (0..9).map(|i| format!("C:/f{i}")).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn folder_path_finds_existing_and_missing() {
+        let (_dir, store) = open();
+        let id = store.get_or_create_folder(Path::new("C:/photos")).unwrap();
+        assert_eq!(store.folder_path(id).unwrap(), Some(PathBuf::from("C:/photos")));
+        assert_eq!(store.folder_path(id + 100).unwrap(), None);
     }
 
     #[test]

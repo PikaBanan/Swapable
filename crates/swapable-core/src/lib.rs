@@ -15,13 +15,13 @@ pub mod thumbs;
 #[cfg(target_os = "windows")]
 pub mod wic;
 
-pub use engine::{ApplyEvent, Engine, ScanEvent, ScanResult};
+pub use engine::{ApplyEvent, ClearEvent, ClearReport, Engine, ScanEvent, ScanResult};
 pub use error::{Error, Result};
 pub use model::{Action, Direction, MediaItem, format_date, format_datetime, format_size};
 pub use session::Session;
 pub use settings::{
-    ACCENT_ROLES, CardMode, DEFAULT_ACCENT_ROLE, DEFAULT_THEME, Settings, WorkMode, accent_color, is_theme_key,
-    role_of_hex, theme_flavor,
+    ACCENT_ROLES, CardMode, DEFAULT_ACCENT_ROLE, DEFAULT_THEME, Settings, ThumbLocation, WorkMode, accent_color,
+    is_theme_key, role_of_hex, theme_flavor,
 };
 pub use store::{FolderRow, Store};
 pub use thumbs::ThumbEvent;

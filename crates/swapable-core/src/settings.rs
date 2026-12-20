@@ -21,6 +21,17 @@ pub enum WorkMode {
     Select,
 }
 
+/// Где хранить миниатюры: в кэше приложения или в служебной папке внутри папки с фото.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThumbLocation {
+    /// `%LOCALAPPDATA%\Swapable\cache\thumbs`.
+    #[default]
+    AppData,
+    /// Служебная папка `.swapable-thumbs` рядом с фотографиями.
+    Folder,
+}
+
 impl WorkMode {
     pub const fn label(self) -> &'static str {
         match self {
@@ -70,6 +81,13 @@ pub struct Settings {
     pub mode: WorkMode,
     #[serde(default)]
     pub last_folder: Option<String>,
+    /// Где хранить миниатюры (в старых настройках — кэш приложения).
+    #[serde(default)]
+    pub thumb_location: ThumbLocation,
+    /// Поколение кэша миниатюр: растёт при смене расположения или очистке,
+    /// чтобы старые файлы не считались актуальными.
+    #[serde(default)]
+    pub thumb_epoch: u64,
 }
 
 fn default_swipe_threshold() -> f32 {
@@ -87,6 +105,8 @@ impl Default for Settings {
             card_mode: CardMode::Framed,
             mode: WorkMode::Curate,
             last_folder: None,
+            thumb_location: ThumbLocation::AppData,
+            thumb_epoch: 0,
         }
     }
 }
@@ -146,6 +166,11 @@ impl Settings {
         if let Some(role) = &self.accent_role {
             self.accent = accent_color(role, &self.theme).into();
         }
+    }
+
+    /// Сдвигает поколение кэша миниатюр (например, после смены расположения).
+    pub fn bump_thumb_epoch(&mut self) {
+        self.thumb_epoch = self.thumb_epoch.wrapping_add(1);
     }
 
     pub fn to_json(&self) -> String {
@@ -329,6 +354,28 @@ mod tests {
         assert_eq!(s.resolved_accent(), "#f5e0dc");
         assert_eq!(accent_color("rosewater", "catppuccin-frappe"), "#f2d5cf");
         assert_eq!(accent_color("mauve", "catppuccin-macchiato"), "#c6a0f6");
+    }
+
+    #[test]
+    fn old_settings_default_thumb_location_and_epoch() {
+        let s = Settings::from_json(r#"{"theme":"catppuccin-mocha"}"#);
+        assert_eq!(s.thumb_location, ThumbLocation::AppData);
+        assert_eq!(s.thumb_epoch, 0);
+    }
+
+    #[test]
+    fn thumb_location_roundtrips() {
+        let mut s = Settings { thumb_location: ThumbLocation::Folder, thumb_epoch: 7, ..Settings::default() };
+        assert_eq!(Settings::from_json(&s.to_json()), s);
+        let json = s.to_json();
+        assert!(json.contains(r#""thumb_location":"folder""#));
+        assert!(json.contains(r#""thumb_epoch":7"#));
+        assert_eq!(Settings::from_json(r#"{"thumb_location":"appdata"}"#).thumb_location, ThumbLocation::AppData);
+        s.thumb_location = ThumbLocation::AppData;
+        s.bump_thumb_epoch();
+        assert_eq!(s.thumb_epoch, 8);
+        s.thumb_epoch = 42;
+        assert_eq!(Settings::from_json(&s.to_json()).thumb_epoch, 42, "sanitized не сбрасывает epoch");
     }
 
     #[test]

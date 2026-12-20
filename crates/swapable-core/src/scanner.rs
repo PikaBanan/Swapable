@@ -9,6 +9,7 @@ use ignore::{DirEntry, WalkBuilder, WalkState};
 
 use crate::error::{Error, Result};
 use crate::model::days_from_civil;
+use crate::paths::THUMB_DIR;
 
 /// Расширения, которые считаются фотографиями. Список широкий: обычные растровые
 /// форматы декодирует `image`, а HEIC/HEIF, AVIF, RAW и прочее добирает системный
@@ -72,7 +73,13 @@ pub fn scan(root: &Path, progress: &dyn Fn(usize)) -> Result<Vec<ScannedFile>> {
         .parents(false)
         .require_git(false)
         .follow_links(false)
-        .same_file_system(false);
+        .same_file_system(false)
+        // Служебную папку с миниатюрами не обходим на любой глубине,
+        // даже если она скрытая или осталась от прошлого расположения.
+        .filter_entry(|entry| {
+            !(entry.file_type().is_some_and(|t| t.is_dir())
+                && entry.file_name() == std::ffi::OsStr::new(THUMB_DIR))
+        });
 
     // Каждый поток обхода получает замыкание-посетителя и сразу отдаёт найденные файлы в канал.
     let runner = builder.build_parallel();
@@ -258,6 +265,25 @@ mod tests {
         for name in expected {
             assert!(names.contains(&name), "{name} пропал при сканировании");
         }
+    }
+
+    #[test]
+    fn scan_skips_thumb_dir_at_any_depth() {
+        let dir = tempfile::tempdir().unwrap();
+        write(&dir.path().join("a.jpg"), b"x");
+        let root_thumbs = dir.path().join(THUMB_DIR).join("bucket");
+        std::fs::create_dir_all(&root_thumbs).unwrap();
+        write(&root_thumbs.join("1-1.jpg"), b"x");
+
+        let nested = dir.path().join("sub");
+        let nested_thumbs = nested.join(THUMB_DIR).join("bucket");
+        std::fs::create_dir_all(&nested_thumbs).unwrap();
+        write(&nested.join("b.png"), b"x");
+        write(&nested_thumbs.join("2-2.jpg"), b"x");
+
+        let files = scan(dir.path(), &|_| {}).unwrap();
+        let names: Vec<&str> = files.iter().map(|f| f.rel.as_str()).collect();
+        assert_eq!(names, ["a.jpg", "sub\\b.png"]);
     }
 
     #[test]

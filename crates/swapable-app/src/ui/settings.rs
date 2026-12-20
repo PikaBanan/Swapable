@@ -1,11 +1,11 @@
-//! Настройки: тема и акцент, чувствительность свайпа, вид карты, анимации.
+//! Настройки: тема и акцент, чувствительность свайпа, вид карты, превью, журнал, анимации.
 
 use dioxus::prelude::*;
 
 use crate::logic;
-use crate::state::Ui;
+use crate::state::{ClearThumbsState, Ui};
 use crate::ui::ThemePicker;
-use swapable_core::{ACCENT_ROLES, CardMode, accent_color};
+use swapable_core::{ACCENT_ROLES, CardMode, ThumbLocation, accent_color, format_size, paths};
 
 #[component]
 pub fn SettingsModal() -> Element {
@@ -18,6 +18,25 @@ pub fn SettingsModal() -> Element {
     let sens = ((0.72 - settings.swipe_threshold) * 100.0).round().clamp(12.0, 60.0);
     let sens_value = format!("{sens:.0}");
     let threshold_px = (settings.swipe_threshold * 430.0).round() as i32;
+    let mut confirm_clear = use_signal(|| false);
+    let mut log_status = use_signal(String::new);
+    let mut copying_log = use_signal(|| false);
+    let log_path = swapable_core::logging::log_path().display().to_string();
+    let clear_state = ui.clear_thumbs.read().clone();
+    let clearing = matches!(clear_state, ClearThumbsState::Running);
+    let thumbs_where = match settings.thumb_location {
+        ThumbLocation::AppData => paths::thumbs_dir().display().to_string(),
+        ThumbLocation::Folder => {
+            let open = ui.folder.read().clone();
+            match open {
+                Some(folder) => folder.root.join(paths::THUMB_DIR).display().to_string(),
+                None => std::path::Path::new("<папка с фото>")
+                    .join(paths::THUMB_DIR)
+                    .display()
+                    .to_string(),
+            }
+        }
+    };
 
     rsx! {
         div {
@@ -124,6 +143,121 @@ pub fn SettingsModal() -> Element {
                 }
 
                 div { class: "field",
+                    div { class: "field__label", "Превьюшки" }
+                    div { class: "seg", "data-seg": "thumb-location",
+                        button {
+                            class: if settings.thumb_location == ThumbLocation::AppData { "is-active" } else { "" },
+                            "aria-pressed": if settings.thumb_location == ThumbLocation::AppData { "true" } else { "false" },
+                            onclick: move |_| logic::update_settings(ui.state, |s| s.thumb_location = ThumbLocation::AppData),
+                            "В данных программы"
+                        }
+                        button {
+                            class: if settings.thumb_location == ThumbLocation::Folder { "is-active" } else { "" },
+                            "aria-pressed": if settings.thumb_location == ThumbLocation::Folder { "true" } else { "false" },
+                            onclick: move |_| logic::update_settings(ui.state, |s| s.thumb_location = ThumbLocation::Folder),
+                            "В папках с фото"
+                        }
+                    }
+                    div { class: "field__help",
+                        "Сейчас: {thumbs_where}. Оригиналы не изменяются; после смены места старые превьюхи можно убрать кнопкой ниже."
+                    }
+                    if *confirm_clear.read() {
+                        div { class: "thumbs-confirm",
+                            div { class: "field__help",
+                                "Превьюхи пересоздадутся при следующем просмотре. Оригиналы не пострадают"
+                            }
+                            div { class: "modal__actions",
+                                button {
+                                    class: "btn",
+                                    onclick: move |_| confirm_clear.set(false),
+                                    "Отмена"
+                                }
+                                button {
+                                    class: "btn btn--primary",
+                                    onclick: move |_| {
+                                        confirm_clear.set(false);
+                                        logic::clear_previews(ui.state, ui.clear_events.tx().clone());
+                                    },
+                                    "Удалить"
+                                }
+                            }
+                        }
+                    } else {
+                        button {
+                            class: "btn",
+                            disabled: clearing,
+                            onclick: move |_| confirm_clear.set(true),
+                            if clearing { "Удаление…" } else { "Удалить все превьюшки" }
+                        }
+                    }
+                    match clear_state {
+                        ClearThumbsState::Idle | ClearThumbsState::Running => rsx! {},
+                        ClearThumbsState::Done(report) => {
+                            let folders = if report.folders > 0 {
+                                format!(" в {} {}", report.folders, folder_word(report.folders))
+                            } else {
+                                String::new()
+                            };
+                            let skipped = if report.skipped > 0 {
+                                format!(" Пропущено недоступных папок: {}.", report.skipped)
+                            } else {
+                                String::new()
+                            };
+                            let text = format!(
+                                "Удалено {} {} ({}){folders}.{skipped}",
+                                report.files,
+                                file_word(report.files),
+                                format_size(report.bytes)
+                            );
+                            rsx! {
+                                div { class: "field__help", "{text}" }
+                            }
+                        }
+                        ClearThumbsState::Failed(message) => rsx! {
+                            div { class: "field__help", "Не удалось удалить превью: {message}" }
+                        },
+                    }
+                }
+
+                div { class: "field",
+                    div { class: "field__label", "Журнал" }
+                    div { class: "field__help",
+                        "Подробный журнал работы приложения (до 2 МБ): {log_path}"
+                    }
+                    button {
+                        class: "btn",
+                        disabled: *copying_log.read(),
+                        onclick: move |_| {
+                            match swapable_core::logging::read_log() {
+                                Ok(text) => {
+                                    copying_log.set(true);
+                                    log_status.set(String::new());
+                                    spawn(async move {
+                                        let result = logic::copy_text(&text).await;
+                                        copying_log.set(false);
+                                        match result {
+                                            Ok(()) => log_status.set("Журнал скопирован".into()),
+                                            Err(e) => {
+                                                log::warn!("не удалось скопировать журнал: {e}");
+                                                log_status.set(format!("Не удалось скопировать журнал: {e}"));
+                                            }
+                                        }
+                                    });
+                                }
+                                Err(e) => {
+                                    log::warn!("не удалось прочитать журнал: {e}");
+                                    log_status.set(format!("Не удалось прочитать журнал: {e}"));
+                                }
+                            }
+                        },
+                        if *copying_log.read() { "Копирование…" } else { "Скопировать журнал" }
+                    }
+                    if !log_status.read().is_empty() {
+                        div { class: "field__help", "{log_status}" }
+                    }
+                }
+
+                div { class: "field",
                     div { class: "field__label", "Анимации" }
                     div { class: "seg", "data-seg": "motion",
                         button {
@@ -143,4 +277,26 @@ pub fn SettingsModal() -> Element {
             }
         }
     }
+}
+
+fn plural(n: u64, one: &'static str, few: &'static str, many: &'static str) -> &'static str {
+    let n100 = n % 100;
+    let n10 = n % 10;
+    if (11..=14).contains(&n100) {
+        many
+    } else if n10 == 1 {
+        one
+    } else if (2..=4).contains(&n10) {
+        few
+    } else {
+        many
+    }
+}
+
+fn file_word(n: u64) -> &'static str {
+    plural(n, "файл", "файла", "файлов")
+}
+
+fn folder_word(n: usize) -> &'static str {
+    plural(n as u64, "папке", "папках", "папках")
 }

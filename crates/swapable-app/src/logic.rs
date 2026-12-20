@@ -6,8 +6,10 @@ use std::sync::Arc;
 
 use dioxus::prelude::*;
 
-use crate::state::{ApplyState, GestureEvent, Leaving, OpenFolder, Returning, ScanState, Screen, State, Ui, PACK_SIZE};
-use swapable_core::{ApplyEvent, Direction, ScanEvent, ScanResult, Session, Settings, WorkMode};
+use crate::state::{
+    ApplyState, ClearThumbsState, GestureEvent, Leaving, OpenFolder, Returning, ScanState, Screen, State, Ui, PACK_SIZE,
+};
+use swapable_core::{ApplyEvent, ClearEvent, Direction, ScanEvent, ScanResult, Session, Settings, WorkMode};
 
 /// Открывает системный диалог выбора папки в отдельном потоке.
 pub fn pick_folder(ui: Ui) {
@@ -27,6 +29,7 @@ pub fn pick_folder(ui: Ui) {
 
 pub fn open_folder(mut state: State, root: PathBuf, scan_tx: UnboundedSender<ScanEvent>) {
     state.settings_open.set(false);
+    log::info!("открывается папка: {}", root.display());
     state.scan.set(ScanState { running: true, found: 0, error: None });
     state.screen.set(Screen::Picker);
     state.engine.scan(root, Arc::new(move |event| {
@@ -53,9 +56,7 @@ fn finish_scan(mut state: State, result: ScanResult) {
     let remaining = session.remaining();
     let last_folder = result.root.to_string_lossy().into_owned();
 
-    state.thumbs.write().clear();
-    state.broken.write().clear();
-    state.requested.write().clear();
+    reset_thumbs(state);
     state.leaving.write().clear();
     state.returning.set(None);
     state.pack.write().clear();
@@ -67,12 +68,11 @@ fn finish_scan(mut state: State, result: ScanResult) {
     state.scan.set(ScanState::default());
     state.recent.set(state.engine.recent_folders());
 
-    let mut settings = state.settings.read().clone();
+    let settings = state.settings.read().clone();
     if settings.last_folder.as_deref() != Some(last_folder.as_str()) {
-        settings.last_folder = Some(last_folder);
-        state.settings.set(settings.clone());
-        if let Err(e) = state.engine.save_settings(&settings) {
-            log::warn!("не удалось сохранить настройки: {e}");
+        match state.engine.update_settings(|s| s.last_folder = Some(last_folder.clone())) {
+            Ok(settings) => state.settings.set(settings),
+            Err(e) => log::warn!("не удалось сохранить настройки: {e}"),
         }
     }
 
@@ -134,6 +134,13 @@ fn deal_cards(mut state: State) {
     });
 }
 
+/// Сбрасывает in-memory список превью, чтобы ближайшие карты запросили их заново.
+fn reset_thumbs(mut state: State) {
+    state.thumbs.write().clear();
+    state.broken.write().clear();
+    state.requested.write().clear();
+}
+
 /// Заказывает миниатюры для ближайших карт колоды.
 pub fn request_thumbs(mut state: State) {
     let Some(folder) = state.folder.read().clone() else { return };
@@ -144,7 +151,7 @@ pub fn request_thumbs(mut state: State) {
     let mut requested = state.requested.write();
     for item in wanted {
         if !thumbs.contains_key(&item.id) && !broken.contains(&item.id) && requested.insert(item.id) {
-            state.engine.request_thumb(&folder.root, &item);
+            state.engine.request_thumb(folder.id, &folder.root, &item);
         }
     }
 }
@@ -206,12 +213,13 @@ fn swipe(mut state: State, action: swapable_core::Action, id: i64, dir: Directio
     state.leaving.write().push(Leaving { id, dir });
 }
 
-/// «Позже»: верхняя карта уходит в конец очереди. Решение не записывается.
+/// «Позже»: верхняя карта уходит в конец текущей пачки. Решение не записывается.
 fn later(mut state: State, id: i64) {
+    let pack = state.pack.read().clone();
     {
         let Ok(mut session) = state.session.try_write() else { return };
         let Some(session) = (&mut *session).as_mut() else { return };
-        if session.top().map(|card| card.id) != Some(id) || !session.later(id) {
+        if session.top().map(|card| card.id) != Some(id) || !session.later(id, &pack) {
             return;
         }
     }
@@ -349,11 +357,51 @@ pub fn close_folder(mut state: State) {
     state.pack.write().clear();
     state.fresh_pack.set(0);
     state.settling.set(None);
-    state.thumbs.write().clear();
-    state.broken.write().clear();
-    state.requested.write().clear();
+    reset_thumbs(state);
     state.recent.set(state.engine.recent_folders());
     state.screen.set(Screen::Picker);
+}
+
+// ---- Очистка превью --------------------------------------------------------
+
+/// Запускает фоновую очистку превью в обоих местах хранения.
+pub fn clear_previews(mut state: State, clear_tx: UnboundedSender<ClearEvent>) {
+    if matches!(*state.clear_thumbs.read(), ClearThumbsState::Running) {
+        return;
+    }
+    state.clear_thumbs.set(ClearThumbsState::Running);
+    log::info!("запущена очистка всех превью");
+    state.engine.clear_previews(Arc::new(move |event| {
+        let _ = clear_tx.unbounded_send(event);
+    }));
+}
+
+pub fn on_clear_event(mut state: State, event: ClearEvent) {
+    match event {
+        ClearEvent::Done(report) => {
+            log::info!(
+                "превью очищены: {} файлов, {} байт, {} папок, пропущено {}",
+                report.files,
+                report.bytes,
+                report.folders,
+                report.skipped
+            );
+            // Ядро уже увеличило поколение и сохранило его в настройках —
+            // подтягиваем их, чтобы новые адреса и фильтр событий были актуальны.
+            let settings = state.engine.settings();
+            state.settings.set(settings);
+            reset_thumbs(state);
+            state.clear_thumbs.set(ClearThumbsState::Done(report));
+            // Если колода открыта, ближайшие карты сразу пересоздадут превью.
+            if *state.screen.read() == Screen::Deck {
+                request_thumbs(state);
+            }
+        }
+        ClearEvent::Failed(message) => {
+            log::error!("очистка превью не удалась: {message}");
+            state.clear_thumbs.set(ClearThumbsState::Failed(message));
+        }
+    }
 }
 
 // ---- Клавиатура и настройки ------------------------------------------------
@@ -413,6 +461,47 @@ pub fn fling(dir: Direction) {
     });
 }
 
+/// Копирует текст в буфер обмена через WebView: сначала Clipboard API,
+/// а если он недоступен (нестандартный origin) — скрытой textarea и execCommand.
+pub async fn copy_text(text: &str) -> Result<(), String> {
+    let json = serde_json::to_string(text).map_err(|e| e.to_string())?;
+    let script = format!(
+        r#"
+        (() => {{
+            const text = {json};
+            const send = (ok, err) => dioxus.send(ok ? 'ok' : ('err:' + (err || 'copy failed')));
+            const fallback = () => {{
+                try {{
+                    const ta = document.createElement('textarea');
+                    ta.value = text;
+                    ta.setAttribute('readonly', '');
+                    ta.style.position = 'fixed';
+                    ta.style.opacity = '0';
+                    document.body.appendChild(ta);
+                    ta.select();
+                    const ok = document.execCommand('copy');
+                    ta.remove();
+                    send(ok, ok ? '' : 'execCommand');
+                }} catch (e) {{ send(false, String(e)); }}
+            }};
+            try {{
+                if (navigator.clipboard && navigator.clipboard.writeText) {{
+                    navigator.clipboard.writeText(text).then(() => send(true, ''), () => fallback());
+                }} else {{
+                    fallback();
+                }}
+            }} catch (e) {{ fallback(); }}
+        }})()
+        "#
+    );
+    let mut eval = document::eval(&script);
+    match eval.recv::<String>().await {
+        Ok(reply) if reply == "ok" => Ok(()),
+        Ok(reply) => Err(reply.strip_prefix("err:").unwrap_or(&reply).to_string()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
 /// Открывает папку пользовательских тем в проводнике (создаёт её, если ещё нет).
 pub fn open_themes_dir() {
     let dir = swapable_core::paths::themes_dir();
@@ -428,12 +517,23 @@ pub fn open_themes_dir() {
     let _ = &dir;
 }
 
-/// Меняет одну настройку и сохраняет её в базе.
+/// Меняет одну настройку и сохраняет её в базе. Смена места хранения превью
+/// применяется сразу: старые адреса в памяти сбрасываются, ближайшие карты
+/// запрашиваются уже из нового места (старые файлы не переносятся).
 pub fn update_settings(mut state: State, change: impl FnOnce(&mut Settings)) {
-    let mut settings = state.settings.read().clone();
-    change(&mut settings);
-    state.settings.set(settings.clone());
-    if let Err(e) = state.engine.save_settings(&settings) {
-        log::warn!("не удалось сохранить настройки: {e}");
+    let previous_location = state.settings.read().thumb_location;
+    match state.engine.update_settings(change) {
+        Ok(settings) => {
+            let location_changed = settings.thumb_location != previous_location;
+            state.settings.set(settings);
+            if location_changed {
+                log::info!("место хранения превью изменено");
+                reset_thumbs(state);
+                if *state.screen.read() == Screen::Deck {
+                    request_thumbs(state);
+                }
+            }
+        }
+        Err(e) => log::warn!("не удалось сохранить настройки: {e}"),
     }
 }
