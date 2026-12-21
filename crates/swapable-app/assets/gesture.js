@@ -18,6 +18,170 @@ const THRESHOLD_BASE_MAX = 430;
 
 const topCard = () => document.querySelector('.deck__stack .card--top');
 
+// ---- Полноэкранный зум фото (клавиша Z) ------------------------------------
+
+const ZOOM_MIN = 1;
+const ZOOM_MAX = 5;
+// При открытии фото просто вписывается в экран (масштаб 1 = без приближения).
+const ZOOM_INITIAL = 1;
+const ZOOM_PADDING = 24;
+const ZOOM_WHEEL_SPEED = 0.0015;
+// Курсор нормируется не по всему окну, а по центральным 80% — условной
+// «сжатой копии». Так край увеличенной картинки доезжает до края окна
+// раньше, чем курсор упрётся в границу экрана.
+const ZOOM_MOUSE_RANGE = 0.8;
+
+// Активный зум: { layer, img, naturalW, naturalH, fitW, fitH, scale, mx, my, closing, timer }.
+let zoom = null;
+
+const reducedMotion = () => root.dataset.motion === 'reduced'
+  || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+const zoomDuration = () => (reducedMotion() ? 0 : 240);
+
+function zoomSource() {
+  const card = topCard();
+  if (!card || card.classList.contains('card--leaving')) return null;
+  const img = card.querySelector('.card__art img');
+  if (!img || !img.naturalWidth || !img.naturalHeight) return null;
+  const src = img.currentSrc || img.src;
+  if (!src) return null;
+  return { img, src, width: img.naturalWidth, height: img.naturalHeight };
+}
+
+function fitZoomSize(nw, nh) {
+  const availW = Math.max(1, window.innerWidth - ZOOM_PADDING * 2);
+  const availH = Math.max(1, window.innerHeight - ZOOM_PADDING * 2);
+  const k = Math.min(availW / nw, availH / nh);
+  return { w: Math.max(1, nw * k), h: Math.max(1, nh * k) };
+}
+
+// Увеличенная картинка панорамируется за курсором: чем ближе курсор к краю
+// условной сжатой копии окна, тем сильнее сдвинута соответствующая часть фото.
+// При изменении масштаба точка под курсором остаётся на месте, а пустые края
+// не появляются; за пределами сжатой копии координата упирается в ±1.
+function applyZoomTransform(duration) {
+  if (!zoom) return;
+  const { img, fitW, fitH, scale } = zoom;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const rangeX = (vw * ZOOM_MOUSE_RANGE) / 2 || 1;
+  const rangeY = (vh * ZOOM_MOUSE_RANGE) / 2 || 1;
+  const nx = Math.max(-1, Math.min(1, (zoom.mx - vw / 2) / rangeX));
+  const ny = Math.max(-1, Math.min(1, (zoom.my - vh / 2) / rangeY));
+  const maxPanX = Math.max(0, (fitW * scale - vw) / 2);
+  const maxPanY = Math.max(0, (fitH * scale - vh) / 2);
+  const panX = -nx * maxPanX;
+  const panY = -ny * maxPanY;
+  img.style.transition = duration > 0 ? `transform ${duration}ms cubic-bezier(.2, .8, .2, 1)` : 'none';
+  img.style.transform = `translate3d(${panX.toFixed(2)}px, ${panY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+}
+
+function openZoom() {
+  if (zoom) return;
+  const source = zoomSource();
+  if (!source) return;
+  const fit = fitZoomSize(source.width, source.height);
+
+  const layer = document.createElement('div');
+  layer.className = 'zoom-layer';
+  if (root.dataset.theme) layer.dataset.theme = root.dataset.theme;
+
+  const img = document.createElement('img');
+  img.className = 'zoom-img';
+  img.src = source.src;
+  img.alt = source.img.alt || '';
+  img.draggable = false;
+  img.style.width = `${fit.w}px`;
+  img.style.height = `${fit.h}px`;
+  img.style.transition = 'none';
+  img.style.transform = 'translate3d(0, 0, 0) scale(1)';
+  layer.appendChild(img);
+
+  const state = {
+    layer,
+    img,
+    naturalW: source.width,
+    naturalH: source.height,
+    fitW: fit.w,
+    fitH: fit.h,
+    scale: ZOOM_INITIAL,
+    mx: window.innerWidth / 2,
+    my: window.innerHeight / 2,
+    closing: false,
+    timer: 0,
+  };
+  zoom = state;
+  document.body.appendChild(layer);
+  document.body.classList.add('is-zoomed');
+  if (reducedMotion()) layer.style.transition = 'none';
+  void layer.offsetWidth;
+  layer.style.opacity = '1';
+  dioxus.send({ kind: 'zoom', active: true });
+  emit('zoom', { active: true });
+}
+
+function closeZoom() {
+  const state = zoom;
+  if (!state || state.closing) return;
+  state.closing = true;
+  const duration = zoomDuration();
+  state.scale = 1;
+  state.mx = window.innerWidth / 2;
+  state.my = window.innerHeight / 2;
+  applyZoomTransform(duration);
+  state.layer.style.transition = duration > 0 ? `opacity ${duration}ms ease` : 'none';
+  state.layer.style.opacity = '0';
+  document.body.classList.remove('is-zoomed');
+  dioxus.send({ kind: 'zoom', active: false });
+  emit('zoom', { active: false });
+
+  const finish = () => {
+    if (zoom !== state) return;
+    state.layer.remove();
+    zoom = null;
+  };
+  if (duration > 0) state.timer = window.setTimeout(finish, duration + 30);
+  else finish();
+}
+
+function toggleZoom() {
+  if (zoom) closeZoom();
+  else openZoom();
+}
+
+function exitZoom() {
+  if (zoom) closeZoom();
+}
+
+window.addEventListener('mousemove', (e) => {
+  if (!zoom || zoom.closing) return;
+  zoom.mx = e.clientX;
+  zoom.my = e.clientY;
+  applyZoomTransform(0);
+});
+
+window.addEventListener('wheel', (e) => {
+  if (!zoom || zoom.closing) return;
+  e.preventDefault();
+  zoom.mx = e.clientX;
+  zoom.my = e.clientY;
+  const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
+  const next = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom.scale * Math.exp(-e.deltaY * unit * ZOOM_WHEEL_SPEED)));
+  if (Math.abs(next - zoom.scale) < 1e-4) return;
+  zoom.scale = next;
+  applyZoomTransform(0);
+}, { passive: false });
+
+window.addEventListener('resize', () => {
+  if (!zoom || zoom.closing) return;
+  const fit = fitZoomSize(zoom.naturalW, zoom.naturalH);
+  zoom.fitW = fit.w;
+  zoom.fitH = fit.h;
+  zoom.img.style.width = `${fit.w}px`;
+  zoom.img.style.height = `${fit.h}px`;
+  applyZoomTransform(0);
+});
+
 // Сообщает активной теме о событии (хуки onFling, onGone, onPackOpened, …).
 const emit = (name, detail) => {
   const runtime = window.SwapableTheme;
@@ -46,6 +210,7 @@ function clearDrag(el) {
 }
 
 function onDown(e) {
+  if (zoom) return;
   if (e.button !== 0) return;
   const el = e.target.closest('.deck__stack .card--top');
   if (!el || el.classList.contains('card--leaving')) return;
@@ -146,6 +311,7 @@ function onUp(e) {
 // Просит Rust принять решение по верхней карте. Rust ставит ей card--leaving
 // и data-dir; тема проигрывает анимацию вылета, по её концу придёт animationend.
 function fling(dir) {
+  if (zoom) return;
   const el = topCard();
   if (!el || el.classList.contains('card--leaving')) return;
   const id = Number(el.dataset.id);
@@ -202,6 +368,7 @@ function finishPack() {
 }
 
 function openPack() {
+  if (zoom) return;
   const scene = document.querySelector('.pack-scene');
   if (!scene || scene.classList.contains('is-opening')) return;
   scene.classList.add('is-opening');
@@ -245,7 +412,7 @@ window.addEventListener('pointermove', onMove, true);
 window.addEventListener('pointerup', onUp, true);
 window.addEventListener('pointercancel', onUp, true);
 
-window.__swapable = { fling, openPack };
+window.__swapable = { fling, openPack, toggleZoom, exitZoom };
 
 // Держим канал с Rust открытым всё время работы окна.
 await new Promise(() => {});

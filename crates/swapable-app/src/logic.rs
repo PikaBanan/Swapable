@@ -29,6 +29,7 @@ pub fn pick_folder(ui: Ui) {
 
 pub fn open_folder(mut state: State, root: PathBuf, scan_tx: UnboundedSender<ScanEvent>) {
     state.settings_open.set(false);
+    exit_zoom();
     log::info!("открывается папка: {}", root.display());
     state.scan.set(ScanState { running: true, found: 0, error: None });
     state.screen.set(Screen::Picker);
@@ -192,6 +193,10 @@ pub fn on_gesture(mut state: State, event: GestureEvent) {
             state.settling.write().take_if(|card| *card == id);
         }
         GestureEvent::PackOpened => pack_opened(state),
+        GestureEvent::Zoom { active } => {
+            state.zoomed.set(active);
+            log::debug!("зум фото: {}", if active { "открыт" } else { "закрыт" });
+        }
         GestureEvent::ThemeError { message } => log::warn!("theme.js: {message}"),
     }
 }
@@ -349,6 +354,7 @@ pub fn on_apply_event(mut state: State, event: ApplyEvent) {
 }
 
 pub fn close_folder(mut state: State) {
+    exit_zoom();
     state.apply.set(ApplyState::Idle);
     state.session.set(None);
     state.folder.set(None);
@@ -412,6 +418,10 @@ pub fn on_key(mut ui: Ui, event: Event<KeyboardData>) {
     let code = event.data().code();
     let ctrl = event.data().modifiers().ctrl();
     let undo_key = (code == Code::KeyZ && ctrl) || code == Code::Backspace;
+    let to_right = matches!(code, Code::ArrowRight | Code::KeyD);
+    let to_left = matches!(code, Code::ArrowLeft | Code::KeyA);
+    let to_up = matches!(code, Code::ArrowUp | Code::KeyW);
+    let to_down = matches!(code, Code::ArrowDown | Code::KeyS);
 
     if *ui.settings_open.read() {
         if code == Code::Escape {
@@ -424,6 +434,33 @@ pub fn on_key(mut ui: Ui, event: Event<KeyboardData>) {
     let on_pack = screen == Screen::Pack;
     let on_deck = screen == Screen::Deck;
 
+    // В зуме работает только Z (вернуть) и Esc; остальные действия колоды заблокированы.
+    if *ui.zoomed.read() {
+        if code == Code::KeyZ && !ctrl {
+            event.prevent_default();
+            toggle_zoom();
+        } else if code == Code::Escape {
+            event.prevent_default();
+            exit_zoom();
+        } else if undo_key
+            || to_right
+            || to_left
+            || to_up
+            || to_down
+            || matches!(code, Code::Space | Code::Enter | Code::NumpadEnter)
+        {
+            event.prevent_default();
+        }
+        return;
+    }
+
+    // Обычный Z на колоде — приблизить верхнюю фотографию.
+    if on_deck && code == Code::KeyZ && !ctrl {
+        event.prevent_default();
+        toggle_zoom();
+        return;
+    }
+
     // На экране пачки «Пробел» или «Enter» открывают её.
     if on_pack && matches!(code, Code::Space | Code::Enter | Code::NumpadEnter) {
         event.prevent_default();
@@ -431,10 +468,6 @@ pub fn on_key(mut ui: Ui, event: Event<KeyboardData>) {
         return;
     }
 
-    let to_right = matches!(code, Code::ArrowRight | Code::KeyD);
-    let to_left = matches!(code, Code::ArrowLeft | Code::KeyA);
-    let to_up = matches!(code, Code::ArrowUp | Code::KeyW);
-    let to_down = matches!(code, Code::ArrowDown | Code::KeyS);
     if on_deck && (to_right || to_left || to_up || to_down) {
         event.prevent_default();
         let dir = if to_right {
@@ -451,6 +484,20 @@ pub fn on_key(mut ui: Ui, event: Event<KeyboardData>) {
         event.prevent_default();
         undo(ui.state);
     }
+}
+
+/// Переключает полноэкранный зум верхней карты (клавиша Z).
+pub fn toggle_zoom() {
+    spawn(async move {
+        let _ = document::eval("window.__swapable && window.__swapable.toggleZoom()").await;
+    });
+}
+
+/// Закрывает полноэкранный зум, если он открыт.
+pub fn exit_zoom() {
+    spawn(async move {
+        let _ = document::eval("window.__swapable && window.__swapable.exitZoom()").await;
+    });
 }
 
 /// Просит слой жестов улететь верхнюю карту в сторону `dir`.

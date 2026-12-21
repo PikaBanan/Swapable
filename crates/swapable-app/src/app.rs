@@ -46,6 +46,7 @@ pub fn app() -> Element {
         settling: use_signal(|| None),
         pack: use_signal(Vec::new),
         fresh_pack: use_signal(|| 0u64),
+        zoomed: use_signal(|| false),
         scan: use_signal(Default::default),
         apply: use_signal(ApplyState::default),
         clear_thumbs: use_signal(Default::default),

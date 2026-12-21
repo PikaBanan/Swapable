@@ -111,6 +111,8 @@ pub struct State {
     /// Счётчик «пачка только что открыта»: пока он больше нуля, колода
     /// проигрывает анимацию раздачи карт из пачки.
     pub fresh_pack: Signal<u64>,
+    /// Открыт ли полноэкранный зум верхней карты (клавиша Z).
+    pub zoomed: Signal<bool>,
     pub scan: Signal<ScanState>,
     pub apply: Signal<ApplyState>,
     pub clear_thumbs: Signal<ClearThumbsState>,
@@ -154,6 +156,9 @@ pub enum GestureEvent {
     /// Анимация открытия пачки в WebView доиграла — можно раздавать карты.
     #[serde(rename = "packOpened")]
     PackOpened,
+    /// Полноэкранный зум фото открыт или закрыт.
+    #[serde(rename = "zoom")]
+    Zoom { active: bool },
     /// Ошибка из theme.js активной темы (пишется в журнал).
     #[serde(rename = "themeError")]
     ThemeError { message: String },
